@@ -354,7 +354,7 @@ def test_rules(email, account_id, rows, rule_ids=None):
     return _operate(email, account_id, read)
 
 
-def list_history(email, account_id):
+def list_history(email, account_id, include_snapshots=False):
     email = normalize_user_email(email)
     if not email:
         raise FinanceError("Invalid account", 401)
@@ -381,6 +381,8 @@ def list_history(email, account_id):
                        for version, entry in db_state.finance_rule_history_memory.get(email, {}).items()]
             version = db_state.finance_settings_memory.get(email, {}).get("rule_set_version", 0)
     entries.sort(key=lambda entry: entry["version"], reverse=True)
+    if include_snapshots:
+        return {"history": copy.deepcopy(entries), "rule_set_version": version}
     summaries = [{key: entry.get(key) for key in ("version", "created_at", "actor", "summary", "changed_rule_ids", "rule_count")}
                  for entry in entries]
     return {"history": summaries, "rule_set_version": version}

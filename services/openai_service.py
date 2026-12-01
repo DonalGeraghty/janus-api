@@ -16,6 +16,7 @@ from openai import (
 )
 from pydantic import ValidationError
 
+from .ai_catalog import is_catalog_model
 from .ai_contract import (
     MAX_MEAL_MESSAGE_LENGTH,
     MEAL_ANALYSIS_PROMPT,
@@ -134,6 +135,17 @@ def validate_api_key(api_key, email=None, model=None):
     return AICredentialValidation(api_key)
 
 
+def has_model(api_key, model):
+    try:
+        with OpenAI(api_key=api_key, max_retries=0, timeout=KEY_VALIDATION_TIMEOUT_SECONDS) as client:
+            client.models.retrieve(model)
+    except (APIStatusError, APIConnectionError, ValidationError, json.JSONDecodeError) as error:
+        if getattr(error, "status_code", None) == 404:
+            return False
+        _raise_mapped_openai_error(error)
+    return True
+
+
 def analyze_meal(message, email, api_key, model=None):
     if not isinstance(message, str) or not message.strip():
         raise ValueError("message_required")
@@ -141,17 +153,19 @@ def analyze_meal(message, email, api_key, model=None):
     if len(message) > MAX_MEAL_MESSAGE_LENGTH:
         raise ValueError("message_too_long")
 
+    model = _model_name(model)
+    options = {"reasoning": {"effort": "low"}} if is_catalog_model("openai", model) else {}
     try:
         response = OpenAI(api_key=api_key).responses.parse(
-            model=_model_name(model),
+            model=model,
             input=[
                 {"role": "system", "content": MEAL_ANALYSIS_PROMPT},
                 {"role": "user", "content": message},
             ],
             text_format=MealAnalysis,
-            reasoning={"effort": "low"},
             safety_identifier=_safety_identifier(email),
             store=False,
+            **options,
         )
     except (
         AuthenticationError,

@@ -56,7 +56,8 @@ class FinanceSyncApiTests(unittest.TestCase):
     def setUp(self):
         db_state.users_collection_ref = None
         db_state.db = None
-        self.stores = (db_state.auth_users_memory, db_state.finance_rules_memory,
+        self.stores = (db_state.auth_users_memory, db_state.habits_memory, db_state.habit_checkins_memory,
+                       db_state.nutrition_entries_memory, db_state.finance_rules_memory,
                        db_state.finance_rule_history_memory, db_state.finance_settings_memory,
                        db_state.finance_connection_memory, db_state.finance_snapshots_memory,
                        db_state.finance_sync_status_memory)
@@ -85,6 +86,57 @@ class FinanceSyncApiTests(unittest.TestCase):
         result = self.client.post("/api/auth/register", json={"email": email, "password": "password123"})
         self.assertEqual(result.status_code, 201)
         return {"Authorization": f"Bearer {result.get_json()['token']}"}
+
+    @patch("services.firebase.habits.habit_today", return_value=date(2026, 10, 9))
+    def test_account_export_includes_only_its_available_ledger(self, _habit_today):
+        endpoint = "/api/auth/account/export"
+        self.assertEqual(self.client.get(endpoint).status_code, 401)
+        day = "2026-10-09"
+        habit = self.client.post("/api/habits", headers=self.headers,
+                                 json={"name": "Read", "days": list(range(7)), "start_date": day})
+        self.assertEqual(habit.status_code, 201, habit.json)
+        habit_id = habit.json["habit"]["id"]
+        checkin = self.client.put(f"/api/habits/{habit_id}/checkins/{day}", headers=self.headers,
+                                  json={"completed": True, "note": "After dinner"})
+        self.assertEqual(checkin.status_code, 200, checkin.json)
+        meal = self.client.post("/api/nutrition/entries", headers=self.headers,
+                                json={"items": [{"food": "Egg", "portion": "1 egg", "calories": 70, "protein_g": 6}]})
+        self.assertEqual(meal.status_code, 201, meal.json)
+        rule = self.client.post("/api/finance/rules", headers=self.headers,
+                                json={"rule_id": "EXPORT", "name": "Food rule", "scope": "janus",
+                                      "type": "accounting", "field": "merchant", "operator": "equals",
+                                      "value": "Spar", "action": "set_category", "action_value": "Food",
+                                      "priority": 100, "status": "active"})
+        self.assertEqual(rule.status_code, 201, rule.json)
+
+        without_ledger = self.client.get(endpoint, headers=self.headers)
+        self.assertEqual(without_ledger.status_code, 200, without_ledger.json)
+        self.assertFalse(without_ledger.json["finance"]["ledger_included"])
+        self.assertNotIn("ledger", without_ledger.json["finance"])
+        self.fetch_mock.assert_not_called()
+
+        self.assertEqual(self.client.post("/api/finance/sync", headers=self.headers).status_code, 201)
+        response = self.client.get(endpoint, headers=self.headers)
+        self.assertEqual(response.status_code, 200, response.json)
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertIn("attachment;", response.headers["Content-Disposition"])
+        payload = response.json
+        self.assertEqual(payload["account"]["email"], "owner@example.com")
+        self.assertEqual(payload["habits"]["habits"][0]["id"], habit_id)
+        self.assertEqual(payload["habits"]["checkins"][0]["note"], "After dinner")
+        self.assertEqual(payload["nutrition_entries"][0]["total_calories"], 70)
+        self.assertEqual(payload["finance"]["rule_history"][0]["rules"][0]["rule_id"], "EXPORT")
+        self.assertTrue(payload["finance"]["ledger_included"])
+        self.assertEqual({row["transaction_id"] for row in payload["finance"]["ledger"]["transactions"]},
+                         {"T-001", "T-002", "T-003"})
+        for secret in ("password_hash", "ciphertext", "fake-kms-ciphertext", TOKEN):
+            self.assertNotIn(secret, response.get_data(as_text=True))
+        other = self.client.get(endpoint + "?email=owner@example.com", headers=self.other).json
+        self.assertEqual(other["account"]["email"], "other@example.com")
+        self.assertEqual(other["habits"]["habits"], [])
+        self.assertEqual(other["nutrition_entries"], [])
+        self.assertEqual(other["finance"]["rules"], [])
+        self.assertNotIn("ledger", other["finance"])
 
     def test_sync_requires_authentication_and_connection(self):
         self.assertEqual(self.client.post("/api/finance/sync").status_code, 401)

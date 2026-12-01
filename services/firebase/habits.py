@@ -140,6 +140,15 @@ def read_habits(email, account_id):
     return _operate(email, account_id, read, selection={})
 
 
+def export_habits(email, account_id):
+    def read(state, entries):
+        data = {key: value for key, value in state.items() if key != 'account_id'}
+        checkins = sorted(entries, key=lambda entry: (entry['date'], entry['id']))
+        return {**data, 'checkins': checkins}, [], []
+
+    return _operate(email, account_id, read, selection={})
+
+
 def list_checkins(email, account_id, start, end):
     try:
         first, last = date.fromisoformat(start), date.fromisoformat(end)
