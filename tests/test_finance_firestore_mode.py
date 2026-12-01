@@ -118,9 +118,12 @@ class FinanceFirestoreModeTests(unittest.TestCase):
         # status readable
         self.assertEqual(self.client.get("/api/finance/connection", headers=self.headers).status_code, 200)
         # rules list (empty)
-        result = self.client.get("/api/finance/rules", headers=self.headers)
+        settings_path = "users/owner@example.com/finance_settings/settings"
+        with patch("services.firebase.finance.rules._now", return_value="unexpected-rule-write"):
+            result = self.client.get("/api/finance/rules", headers=self.headers)
         self.assertEqual(result.status_code, 200, result.get_json())
         self.assertEqual(result.get_json()["rules"], [])
+        self.assertNotEqual(STORE[settings_path]["updated_at"], "unexpected-rule-write")
         # create
         rule = {"rule_id": "T01", "scope": "janus", "name": "Ordinary spending", "type": "accounting",
                 "field": "event_type", "operator": "equals", "value": "ordinary_expense",
@@ -178,6 +181,11 @@ class FinanceFirestoreModeTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/finance/rules", headers=self.headers).status_code, 200)
         # delete + disconnect
         self.assertEqual(self.client.delete("/api/finance/rules/A05?revision=1", headers=self.headers).status_code, 200)
+        result = self.client.delete("/api/finance/rules?rule_set_version=4", headers=self.headers)
+        self.assertEqual(result.status_code, 200, result.get_json())
+        self.assertEqual(result.get_json()["deleted_count"], 1)
+        self.assertEqual(result.get_json()["rule_set_version"], 5)
+        self.assertEqual(STORE["users/owner@example.com/finance_settings/settings"]["finance_service_account_approval"], approval)
         result = self.client.delete("/api/finance/connection", headers=self.headers)
         self.assertEqual(result.status_code, 200, result.get_json())
         self.assertFalse(result.get_json()["connection"]["connected"])

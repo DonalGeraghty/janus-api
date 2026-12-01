@@ -41,13 +41,10 @@ def _now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def _guard(user, account_id, deletion_token=None):
+def _guard(user, account_id):
     if not user or not account_id_matches(account_id, user):
         raise FinanceError("Account is unavailable", 401)
-    if deletion_token:
-        if not user.get(ACCOUNT_DELETION_FIELD) or user.get(ACCOUNT_DELETION_TOKEN_FIELD) != deletion_token:
-            raise FinanceError("Account deletion changed", 409)
-    elif user.get(ACCOUNT_DELETION_FIELD):
+    if user.get(ACCOUNT_DELETION_FIELD):
         raise FinanceError("Account deletion is in progress", 409)
 
 
@@ -67,10 +64,10 @@ def _history_entry(version, actor, summary, changed_rule_ids, rules):
     }
 
 
-def _operate(email, account_id, operation, deletion_token=None):
+def _operate(email, account_id, operation):
     """Read every required document before writing; guard deletion and generation.
 
-    operation(rules, settings) returns (result, writes, deletes, history).
+    operation(rules, settings) returns (result, writes, history).
     """
     email = normalize_user_email(email)
     if not email:
@@ -86,21 +83,19 @@ def _operate(email, account_id, operation, deletion_token=None):
         @firestore.transactional
         def execute(transaction):
             user = user_ref.get(transaction=transaction)
-            _guard(user.to_dict() if user.exists else None, account_id, deletion_token)
+            _guard(user.to_dict() if user.exists else None, account_id)
             rules = {document.id: dict(document.to_dict(), rule_id=document.id)
                      for document in rules_ref.stream(transaction=transaction)}
             settings_document = settings_ref.get(transaction=transaction)
             settings = settings_document.to_dict() if settings_document.exists else {"rule_set_version": 0}
-            result, writes, deletes, history = operation(rules, settings)
+            result, writes, history = operation(rules, settings)
             for rule_id, rule in writes.items():
                 transaction.set(rules_ref.document(rule_id), rule)
-            for rule_id in deletes:
-                transaction.delete(rules_ref.document(rule_id))
             if history is not None:
                 settings["rule_set_version"] = history["version"]
                 transaction.set(history_ref.document(str(history["version"])), history)
-            settings["updated_at"] = _now()
-            transaction.set(settings_ref, settings)
+                settings["updated_at"] = _now()
+                transaction.set(settings_ref, settings)
             return result
 
         try:
@@ -112,19 +107,18 @@ def _operate(email, account_id, operation, deletion_token=None):
             raise FinanceError("Finance storage is unavailable", 503) from error
 
     with db_state.memory_lock:
-        _guard(db_state.auth_users_memory.get(email), account_id, deletion_token)
+        _guard(db_state.auth_users_memory.get(email), account_id)
         rules = copy.deepcopy(db_state.finance_rules_memory.get(email, {}))
         settings = copy.deepcopy(db_state.finance_settings_memory.get(email, {"rule_set_version": 0}))
-        result, writes, deletes, history = operation(rules, settings)
-        for rule_id in deletes:
-            rules.pop(rule_id, None)
-        rules.update(copy.deepcopy(writes))
-        db_state.finance_rules_memory[email] = rules
+        result, writes, history = operation(rules, settings)
+        if writes:
+            rules.update(copy.deepcopy(writes))
+            db_state.finance_rules_memory[email] = rules
         if history is not None:
             settings["rule_set_version"] = history["version"]
             db_state.finance_rule_history_memory.setdefault(email, {})[str(history["version"])] = copy.deepcopy(history)
-        settings["updated_at"] = _now()
-        db_state.finance_settings_memory[email] = settings
+            settings["updated_at"] = _now()
+            db_state.finance_settings_memory[email] = settings
         return copy.deepcopy(result)
 
 
@@ -139,7 +133,7 @@ def list_rules(email, account_id, include_deleted=False, scope=None, status=None
                    and (scope is None or rule.get("scope") == scope)
                    and (status is None or rule.get("status") == status)}
         return {"rules": _sorted_public(visible),
-                "rule_set_version": settings.get("rule_set_version", 0)}, {}, [], None
+                "rule_set_version": settings.get("rule_set_version", 0)}, {}, None
     return _operate(email, account_id, read)
 
 
@@ -153,7 +147,7 @@ def create_rule(email, account_id, data, actor):
         version = settings.get("rule_set_version", 0) + 1
         snapshot = {**rules, rule_id: rule}
         history = _history_entry(version, actor, f"Created rule {rule_id}", [rule_id], list(snapshot.values()))
-        return {"rule": _public(rule), "rule_set_version": version}, {rule_id: rule}, [], history
+        return {"rule": _public(rule), "rule_set_version": version}, {rule_id: rule}, history
     return _operate(email, account_id, create)
 
 
@@ -177,7 +171,7 @@ def update_rule(email, account_id, rule_id, data, actor):
         version = settings.get("rule_set_version", 0) + 1
         snapshot = {**rules, rule_id: rule}
         history = _history_entry(version, actor, f"Updated rule {rule_id}", [rule_id], list(snapshot.values()))
-        return {"rule": _public(rule), "rule_set_version": version}, {rule_id: rule}, [], history
+        return {"rule": _public(rule), "rule_set_version": version}, {rule_id: rule}, history
     return _operate(email, account_id, update)
 
 
@@ -188,15 +182,39 @@ def delete_rule(email, account_id, rule_id, revision, actor):
             raise FinanceError("Rule not found", 404)
         if existing.get("status") == "deleted":
             return {"rule": _public(existing), "rule_set_version": settings.get("rule_set_version", 0),
-                    "deleted": False}, {}, [], None
+                    "deleted": False}, {}, None
         if revision is not None and existing.get("revision", 0) != revision:
             raise FinanceError("Rule was changed by someone else; reload and retry", 409)
         rule = dict(existing, status="deleted", revision=existing.get("revision", 0) + 1, updated_at=_now())
         version = settings.get("rule_set_version", 0) + 1
         snapshot = {**rules, rule_id: rule}
         history = _history_entry(version, actor, f"Deleted rule {rule_id}", [rule_id], list(snapshot.values()))
-        return {"rule": _public(rule), "rule_set_version": version, "deleted": True}, {rule_id: rule}, [], history
+        return {"rule": _public(rule), "rule_set_version": version, "deleted": True}, {rule_id: rule}, history
     return _operate(email, account_id, delete)
+
+
+def delete_all_rules(email, account_id, expected_version, actor):
+    def delete_all(rules, settings):
+        version = settings.get("rule_set_version", 0)
+        if version != expected_version:
+            raise FinanceError("The rule set changed. Review it before deleting all rules.", 409,
+                               details={"code": "rule_set_changed"})
+
+        now = _now()
+        writes = {
+            rule_id: dict(rule, status="deleted", revision=rule.get("revision", 0) + 1, updated_at=now)
+            for rule_id, rule in rules.items()
+            if rule.get("status") != "deleted"
+        }
+        if not writes:
+            return {"deleted_count": 0, "rule_set_version": version}, {}, None
+
+        version += 1
+        snapshot = {**rules, **writes}
+        history = _history_entry(version, actor, f"Deleted all rules ({len(writes)})", writes, snapshot.values())
+        return {"deleted_count": len(writes), "rule_set_version": version}, writes, history
+
+    return _operate(email, account_id, delete_all)
 
 
 def _classify_changes(existing_rules, rows):
@@ -214,7 +232,7 @@ def _classify_changes(existing_rules, rows):
         if row.get("review_reason"):
             entry["action"] = "held_for_review"
             entry["reason"] = row["review_reason"]
-            held.append(dict(entry, change=entry["change"]))
+            held.append(dict(entry))
         changes.append(entry)
     return changes, held
 
@@ -227,18 +245,19 @@ def import_rules(email, account_id, csv_text, mode, actor):
         raise FinanceError("mode must be 'preview' or 'commit'", 400)
 
     def plan(rules, settings):
+        planned_rows = [dict(row) for row in rows]
         merged = {rule["rule_id"]: dict(rule) for rule in rules.values()}
-        for row in rows:
+        for row in planned_rows:
             rule_id = row["rule_id"]
             base = merged.get(rule_id, {"rule_id": rule_id, "revision": 0})
             merged[rule_id] = {**base, **{key: row.get(key, "") for key in RULE_FIELDS}}
         conflicts = find_conflicts(list(merged.values()))
         conflicting_ids = {rule_id for conflict in conflicts for rule_id in conflict["rule_ids"]}
-        for row in rows:
+        for row in planned_rows:
             if row["rule_id"] in conflicting_ids and row.get("status") == "active":
                 row["status"] = "review"
                 row["review_reason"] = "Conflicting rule assignment; held for review"
-        changes, held = _classify_changes(rules, rows)
+        changes, held = _classify_changes(rules, planned_rows)
         base = {
             "valid": True,
             "mode": mode,
@@ -248,11 +267,11 @@ def import_rules(email, account_id, csv_text, mode, actor):
             "rule_set_version": settings.get("rule_set_version", 0),
         }
         if mode == "preview":
-            return {**base, "would_be_version": base["rule_set_version"] + (1 if changes else 0)}, {}, [], None
+            return {**base, "would_be_version": base["rule_set_version"] + (1 if changes else 0)}, {}, None
 
         now = _now()
         writes, changed = {}, []
-        for row in rows:
+        for row in planned_rows:
             rule_id = row["rule_id"]
             existing = rules.get(rule_id)
             data = {key: row.get(key, "") for key in RULE_FIELDS}
@@ -282,7 +301,7 @@ def import_rules(email, account_id, csv_text, mode, actor):
                 version, actor,
                 f"Imported rules: {created} created, {updated} updated, {len(held)} held for review",
                 changed, list(snapshot.values()))
-        return {**base, "rule_set_version": version, "committed": bool(writes)}, writes, [], history
+        return {**base, "rule_set_version": version, "committed": bool(writes)}, writes, history
 
     return _operate(email, account_id, plan)
 
@@ -292,9 +311,9 @@ def export_rules(email, account_id, fmt, include_deleted=False):
         visible = [rule for rule in rules.values() if include_deleted or rule.get("status") != "deleted"]
         if fmt == "csv":
             return {"format": "csv", "csv": rules_to_csv(visible),
-                    "rule_set_version": settings.get("rule_set_version", 0)}, {}, [], None
+                    "rule_set_version": settings.get("rule_set_version", 0)}, {}, None
         if fmt == "json":
-            return {"format": "json", **rules_to_json_payload(visible, settings.get("rule_set_version", 0))}, {}, [], None
+            return {"format": "json", **rules_to_json_payload(visible, settings.get("rule_set_version", 0))}, {}, None
         raise FinanceError("format must be 'csv' or 'json'", 400)
     return _operate(email, account_id, read)
 
@@ -325,17 +344,17 @@ def test_rules(email, account_id, rows, rule_ids=None):
     if rule_ids is not None and (not isinstance(rule_ids, list) or any(not isinstance(item, str) for item in rule_ids)):
         raise FinanceError("rule_ids must be a list of rule IDs", 400)
 
+    selected_ids = set(rule_ids) if rule_ids is not None else None
+
     def read(rules, settings):
-        selected = list(rules.values())
-        if rule_ids is not None:
-            selected = [rule for rule in selected if rule["rule_id"] in set(rule_ids)]
+        selected = [rule for rule in rules.values() if selected_ids is None or rule["rule_id"] in selected_ids]
         results, conflicts = evaluate_rows(selected, rows)
         return {"results": results, "conflicts": conflicts,
-                "rule_set_version": settings.get("rule_set_version", 0)}, {}, [], None
+                "rule_set_version": settings.get("rule_set_version", 0)}, {}, None
     return _operate(email, account_id, read)
 
 
-def _read_history(email, account_id):
+def list_history(email, account_id):
     email = normalize_user_email(email)
     if not email:
         raise FinanceError("Invalid account", 401)
@@ -365,10 +384,6 @@ def _read_history(email, account_id):
     summaries = [{key: entry.get(key) for key in ("version", "created_at", "actor", "summary", "changed_rule_ids", "rule_count")}
                  for entry in entries]
     return {"history": summaries, "rule_set_version": version}
-
-
-def list_history(email, account_id):
-    return _read_history(email, account_id)
 
 
 def _load_snapshot(email, account_id, version):
@@ -430,7 +445,7 @@ def restore_version(email, account_id, version, actor):
         if writes:
             merged = {**rules, **writes}
             history = _history_entry(new_version, actor, f"Restored rule set from version {target}", changed, list(merged.values()))
-        return {"rule_set_version": new_version, "restored_from": target, "changed_rule_ids": sorted(changed)}, writes, [], history
+        return {"rule_set_version": new_version, "restored_from": target, "changed_rule_ids": sorted(changed)}, writes, history
 
     return _operate(email, account_id, restore)
 

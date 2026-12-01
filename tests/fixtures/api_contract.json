@@ -81,6 +81,12 @@
     {
       "path": "/api/finance/rules",
       "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "path": "/api/finance/rules",
+      "methods": [
         "GET"
       ]
     },
@@ -361,7 +367,7 @@
       "finance_connection": "GET/PUT/DELETE /api/finance/connection",
       "finance_merchants": "GET /api/finance/merchants?period=",
       "finance_net_worth": "GET /api/finance/net-worth",
-      "finance_rules": "GET/POST /api/finance/rules; PUT/DELETE /api/finance/rules/{rule_id}",
+      "finance_rules": "GET/POST/DELETE /api/finance/rules; PUT/DELETE /api/finance/rules/{rule_id}",
       "finance_rules_export": "GET /api/finance/rules/export?format=csv|json",
       "finance_rules_history": "GET /api/finance/rules/history; POST /api/finance/rules/restore/{version}",
       "finance_rules_import": "POST /api/finance/rules/import (preview or commit)",
