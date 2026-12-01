@@ -30,6 +30,9 @@ TRANSFER_EVENTS = {"internal_transfer", "food_pot_transfer", "savings_transfer",
                    "sinking_contribution_receiving", "sinking_payment_transfer", "sinking_balance_migration"}
 INVESTMENT_EVENTS = {"investment_principal_transfer"}
 SINKING_PURPOSES = {"apartment_management_fee", "local_property_tax"}
+SINKING_RELEASE_EVENTS = {"sinking_release", "sinking_unused_refund"}
+SINKING_EVENTS = {"sinking_contribution_outgoing", "sinking_contribution_receiving",
+                  "sinking_payment_transfer", "covered_sinking_bill", "sinking_balance_migration"} | SINKING_RELEASE_EVENTS
 # Integrity safeguards enforced in code regardless of editable rules.
 ALWAYS_EXCLUDED_EVENTS = {"confirmed_duplicate", "reverted", "failed"}
 
@@ -127,7 +130,7 @@ def derive_rows(rules, rows):
                 base_type, separator, assigned_category = accounting["action_value"].partition(":")
                 if separator:
                     category = assigned_category.strip()
-            elif (action == "reverse" and (row.get("event_type") not in {"sinking_release", "sinking_unused_refund"}
+            elif (action == "reverse" and (row.get("event_type") not in SINKING_RELEASE_EVENTS
                                            or row.get("fund_purpose") not in SINKING_PURPOSES | {"shared_sinking_fund"}
                                            or _dec(row.get("amount_eur")) <= 0)
                   or action == "allocate" and (row.get("event_type") != "covered_sinking_bill"
@@ -185,26 +188,45 @@ def _receipt_groups(rows):
 
 
 def _sinking_walk(rows):
-    """One chronological pass over sinking events: contributions build the recognised
-    balance, covered bills consume it (unfunded portion stays an expense), releases
-    reverse it once. Returns (covered_by_row_id, ending_balance, per_month, opening_verified)."""
-    sinking_events = {"sinking_contribution_outgoing", "sinking_contribution_receiving",
-                      "sinking_payment_transfer", "covered_sinking_bill", "sinking_release", "sinking_unused_refund"}
+    """Track only evidenced recognised contributions, in chronological order.
+
+    The Sheet has no verified opening balance or structured bill-allocation links.
+    An inferred bill is therefore an uncertainty barrier: do not reuse any earlier
+    recognised balance for subsequent automatic adjustments. Explicit structured
+    events may allocate only against contributions observed in this walk. This is
+    a conservative recognised balance, not a bank or actual pot balance.
+    """
     events = sorted(
-        (r for r in rows if r.get("event_type") in sinking_events and not r.get("derived", {}).get("excluded") and r.get("event_type") not in ALWAYS_EXCLUDED_EVENTS),
+        (r for r in rows if r.get("event_type") in SINKING_EVENTS
+         and r.get("event_type") not in ALWAYS_EXCLUDED_EVENTS),
         key=lambda r: (r.get("month") or "", r.get("date") or "", r.get("row") or 0),
     )
     balance = Decimal("0")
-    opening_verified = False  # No verified opening-balance field in the production ledger.
+    opening_verified = False
     covered_by_row = {}
     months = {}
     for row in events:
-        month = row.get("month") or "unknown"
         event = row["event_type"]
+        d = row.get("derived", {})
         amount = _dec(row.get("amount_eur"))
+        # A bill already excluded by the source may have consumed prior recognition.
+        # Neither an excluded bill nor an ambiguous inferred bill proves the remaining
+        # balance. Do not spend that recognition again; never restore excluded rows.
+        if (event == "covered_sinking_bill"
+                and amount < 0 and row.get("fund_purpose") in SINKING_PURPOSES
+                and (row.get("event_inferred") or d.get("exclusion_reason") == "sheet_inclusion_not_yes")
+                and d.get("exclusion_reason") in (None, "sheet_inclusion_not_yes")):
+            balance = Decimal("0")
+            continue
+        if d.get("excluded"):
+            continue
+        month = row.get("month") or "unknown"
         entry = months.setdefault(month, {"contributions": Decimal("0"), "covered": Decimal("0"),
                                           "released": Decimal("0"), "bills": Decimal("0")})
-        if event == "sinking_contribution_outgoing" and row.get("fund_purpose") in SINKING_PURPOSES | {"shared_sinking_fund"} and amount < 0:
+        if (event == "sinking_contribution_outgoing"
+                and row.get("fund_purpose") in SINKING_PURPOSES | {"shared_sinking_fund"}
+                and amount < 0
+                and (not row.get("event_inferred") or row.get("type") == "Expense")):
             contribution = abs(amount)
             entry["contributions"] += contribution
             balance += contribution
@@ -215,8 +237,11 @@ def _sinking_walk(rows):
             entry["bills"] += bill
             entry["covered"] += covered
             balance -= covered
-        elif event in {"sinking_release", "sinking_unused_refund"} and amount > 0:
-            reversal = min(abs(amount), balance)
+        elif (event in SINKING_RELEASE_EVENTS and amount > 0
+              and (not row.get("event_inferred") or row.get("type") == "Refund")):
+            if row.get("fund_purpose") not in SINKING_PURPOSES | {"shared_sinking_fund"}:
+                continue
+            reversal = min(amount, balance)
             covered_by_row[id(row)] = reversal
             entry["released"] += reversal
             balance -= reversal
@@ -228,7 +253,7 @@ def sinking_ledger(rows):
 
     Only apartment management fee and LPT purposes qualify. The opening recognised
     balance is not verifiable from the ledger alone, so results are provisional:
-    covered-bill exclusions are flagged, never silently applied.
+    inferred bills do not trigger automatic allocations; uncertain prior recognition\n    is not reused. The balance is a conservative estimate, not the bank balance.
     """
     _covered, balance, months, opening_verified = _sinking_walk(rows)
     return {
@@ -244,6 +269,7 @@ def classify_event(original):
     row = dict(original)
     if row.get("event_type"):
         return row
+    description = str(row.get("description") or "").lower()
     text = " ".join(str(row.get(k) or "") for k in ("description", "merchant", "category", "notes", "source_references")).lower()
     status = str(row.get("review_status") or "").lower()
     amount = _dec(row.get("amount_eur"))
@@ -266,7 +292,10 @@ def classify_event(original):
         elif ("management fee" in text or "local property tax" in text or re.search(r"\blpt\b", text)) and kind == "Expense" and ("paid from sinking fund" in text or "funded by sinking fund" in text or "funded from sinking fund" in text) and "unfunded" not in text:
             event = "covered_sinking_bill"
             purpose = "apartment_management_fee" if "management fee" in text else "local_property_tax"
-        elif kind in ("Transfer", "Expense") and ("contribution" in text or "allocation" in text or "transfer to sinking fund" in text or row.get("category") == "Sinking Fund" and kind == "Expense"):
+        elif (kind in ("Transfer", "Expense")
+              and ("sinking fund" in description or row.get("category") == "Sinking Fund")
+              and ("contribution" in text or "allocation" in text or "transfer to sinking fund" in text
+                   or (row.get("category") == "Sinking Fund" and kind == "Expense"))):
             event = "sinking_contribution_outgoing" if amount < 0 else "sinking_contribution_receiving"
             purpose = "shared_sinking_fund"
         elif kind == "Transfer":
@@ -278,6 +307,10 @@ def classify_event(original):
                  "Refund": "merchant_refund_or_reimbursement"}.get(kind)
     if event:
         row["event_type"] = event
+        row["event_inferred"] = True
+        if (event == "covered_sinking_bill" or event in SINKING_RELEASE_EVENTS
+                or (event == "sinking_contribution_outgoing" and kind != "Expense")):
+            row.setdefault("recognition_status", "unknown")
     if purpose:
         row["fund_purpose"] = purpose
     return row
@@ -309,20 +342,24 @@ def canonicalize(rows):
         if id(row) in duplicates:
             row["derived"].update(excluded=True, exclusion_reason="receipt_allocation_duplicate")
     covered, _, _, _ = _sinking_walk(rows)
-    # An excluded funded bill may already have consumed the recognised balance in
-    # the authoritative ledger. Until the source links are verified, do not reuse
-    # that balance to discount later bills or cap already recognised refunds.
-    unresolved_funded_bill = any(
-        r.get("event_type") == "covered_sinking_bill"
-        and r["derived"].get("exclusion_reason") == "sheet_inclusion_not_yes"
-        for r in rows
-    )
     for row in rows:
         d = row["derived"]
         event = row.get("event_type")
         amount = _dec(row.get("amount_eur"))
         effective = Decimal("0")
         investment = transfer = Decimal("0")
+        source_type = row.get("type")
+        inferred = row.get("event_inferred", False)
+        # Existing budget classifications and categories are authoritative for
+        # inferred sinking events; explicit category rules remain deliberate overrides.
+        category = row.get("category")
+        if any(rule["action"] == "set_category" for rule in d["applied_rules"]):
+            category = d["category"]
+        def review(reason):
+            d["review"] = True
+            if reason not in d["warnings"]:
+                d["warnings"].append(reason)
+
         if not d["excluded"]:
             if event in TRANSFER_EVENTS:
                 d["type"] = "Transfer"
@@ -330,31 +367,46 @@ def canonicalize(rows):
             elif event in INVESTMENT_EVENTS:
                 d["type"] = "Transfer"
                 investment = amount
-            elif event == "sinking_contribution_outgoing" and row.get("fund_purpose") in SINKING_PURPOSES | {"shared_sinking_fund"} and amount < 0:
-                d.update(type="Expense", category="Sinking Fund")
-                effective = amount
+            elif (event == "sinking_contribution_outgoing"
+                  and row.get("fund_purpose") in SINKING_PURPOSES | {"shared_sinking_fund"}
+                  and amount < 0):
+                if inferred and source_type != "Expense":
+                    d.update(type=source_type, category=category)
+                    review("sinking_contribution_requires_ledger_recognition")
+                    if source_type == "Transfer":
+                        transfer = amount
+                else:
+                    d.update(type="Expense", category=category if source_type == "Expense" else (d["category"] or "Sinking Fund"))
+                    effective = amount
             elif event == "covered_sinking_bill":
                 d["type"] = "Expense"
-                effective = amount if unresolved_funded_bill else amount + covered.get(id(row), Decimal("0"))
-                d["review"] = True
-                d["warnings"].append("sinking_opening_balance_unverified")
-            elif event in {"sinking_release", "sinking_unused_refund"}:
-                d.update(type="Refund", category="Sinking Fund")
-                # A source Refund is already recognised by the ledger; preserve it.
-                effective = amount if row.get("type") == "Refund" else (
-                    Decimal("0") if unresolved_funded_bill else covered.get(id(row), Decimal("0"))
-                )
-                if unresolved_funded_bill:
-                    d["review"] = True
-                    d["warnings"].append("sinking_balance_reconciliation_required")
+                d["category"] = category
+                # Notes alone cannot distinguish the full bill from an already
+                # apportioned unfunded expense. Never discount that source row again.
+                effective = amount if inferred else amount + covered.get(id(row), Decimal("0"))
+                review("sinking_opening_balance_unverified")
+                if inferred:
+                    review("sinking_bill_allocation_requires_ledger_evidence")
+            elif event in SINKING_RELEASE_EVENTS:
+                if source_type == "Refund":
+                    d.update(type="Refund", category=category)
+                    effective = amount
+                elif inferred:
+                    d.update(type=source_type, category=category)
+                    if source_type == "Transfer":
+                        transfer = amount
+                    review("sinking_release_requires_ledger_recognition")
+                else:
+                    d.update(type="Refund", category=d["category"] or "Sinking Fund")
+                    effective = covered.get(id(row), Decimal("0"))
+                if amount > covered.get(id(row), Decimal("0")):
+                    review("unrecognised_release_amount")
             elif d["type"] in BUDGET_TYPES:
                 effective = amount
+        elif event == "covered_sinking_bill" and d.get("exclusion_reason") == "sheet_inclusion_not_yes":
+            review("sinking_bill_allocation_requires_ledger_evidence")
         d.update(effective_budget_amount_eur=_money(effective), investment_amount_eur=_money(investment),
                  transfer_amount_eur=_money(transfer))
-        if (not d["excluded"] and event in {"sinking_release", "sinking_unused_refund"}
-                and amount > effective):
-            d["warnings"].append("unrecognised_release_amount")
-            d["review"] = True
     return rows
 
 
