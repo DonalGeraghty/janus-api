@@ -27,7 +27,7 @@ PERIOD_PRESETS = ("this_month", "last_month", "last_3", "last_6", "last_12", "yt
 BUDGET_TYPES = ("Income", "Expense", "Refund")
 
 TRANSFER_EVENTS = {"internal_transfer", "food_pot_transfer", "savings_transfer",
-                   "sinking_contribution_receiving", "sinking_payment_transfer"}
+                   "sinking_contribution_receiving", "sinking_payment_transfer", "sinking_balance_migration"}
 INVESTMENT_EVENTS = {"investment_principal_transfer"}
 SINKING_PURPOSES = {"apartment_management_fee", "local_property_tax"}
 # Integrity safeguards enforced in code regardless of editable rules.
@@ -127,7 +127,7 @@ def derive_rows(rules, rows):
                 base_type, separator, assigned_category = accounting["action_value"].partition(":")
                 if separator:
                     category = assigned_category.strip()
-            elif (action == "reverse" and (row.get("event_type") != "sinking_release"
+            elif (action == "reverse" and (row.get("event_type") not in {"sinking_release", "sinking_unused_refund"}
                                            or row.get("fund_purpose") not in SINKING_PURPOSES | {"shared_sinking_fund"}
                                            or _dec(row.get("amount_eur")) <= 0)
                   or action == "allocate" and (row.get("event_type") != "covered_sinking_bill"
@@ -189,7 +189,7 @@ def _sinking_walk(rows):
     balance, covered bills consume it (unfunded portion stays an expense), releases
     reverse it once. Returns (covered_by_row_id, ending_balance, per_month, opening_verified)."""
     sinking_events = {"sinking_contribution_outgoing", "sinking_contribution_receiving",
-                      "sinking_payment_transfer", "covered_sinking_bill", "sinking_release"}
+                      "sinking_payment_transfer", "covered_sinking_bill", "sinking_release", "sinking_unused_refund"}
     events = sorted(
         (r for r in rows if r.get("event_type") in sinking_events and not r.get("derived", {}).get("excluded") and r.get("event_type") not in ALWAYS_EXCLUDED_EVENTS),
         key=lambda r: (r.get("month") or "", r.get("date") or "", r.get("row") or 0),
@@ -215,7 +215,7 @@ def _sinking_walk(rows):
             entry["bills"] += bill
             entry["covered"] += covered
             balance -= covered
-        elif event == "sinking_release" and amount > 0:
+        elif event in {"sinking_release", "sinking_unused_refund"} and amount > 0:
             reversal = min(abs(amount), balance)
             covered_by_row[id(row)] = reversal
             entry["released"] += reversal
@@ -255,8 +255,14 @@ def classify_event(original):
     elif status in ("reverted", "failed"):
         event = status
     elif "sinking fund" in text:
-        if "release" in text and amount > 0 and kind in ("Transfer", "Refund"):
+        if kind == "Transfer" and ("sinking balance migration" in text or "sinking fund migration" in text):
+            event = "sinking_balance_migration"
+        elif "unused" in text and "refund" in text and amount > 0 and kind in ("Transfer", "Refund"):
+            event = "sinking_unused_refund"
+            purpose = "shared_sinking_fund"
+        elif "release" in text and amount > 0 and kind in ("Transfer", "Refund"):
             event = "sinking_release"
+            purpose = "shared_sinking_fund"
         elif ("management fee" in text or "local property tax" in text or re.search(r"\blpt\b", text)) and kind == "Expense" and ("paid from sinking fund" in text or "funded by sinking fund" in text or "funded from sinking fund" in text) and "unfunded" not in text:
             event = "covered_sinking_bill"
             purpose = "apartment_management_fee" if "management fee" in text else "local_property_tax"
@@ -303,6 +309,14 @@ def canonicalize(rows):
         if id(row) in duplicates:
             row["derived"].update(excluded=True, exclusion_reason="receipt_allocation_duplicate")
     covered, _, _, _ = _sinking_walk(rows)
+    # An excluded funded bill may already have consumed the recognised balance in
+    # the authoritative ledger. Until the source links are verified, do not reuse
+    # that balance to discount later bills or cap already recognised refunds.
+    unresolved_funded_bill = any(
+        r.get("event_type") == "covered_sinking_bill"
+        and r["derived"].get("exclusion_reason") == "sheet_inclusion_not_yes"
+        for r in rows
+    )
     for row in rows:
         d = row["derived"]
         event = row.get("event_type")
@@ -321,15 +335,23 @@ def canonicalize(rows):
                 effective = amount
             elif event == "covered_sinking_bill":
                 d["type"] = "Expense"
-                effective = amount + covered.get(id(row), Decimal("0"))
-            elif event == "sinking_release":
-                d.update(type="Expense", category="Sinking Fund")
-                effective = covered.get(id(row), Decimal("0"))
+                effective = amount if unresolved_funded_bill else amount + covered.get(id(row), Decimal("0"))
+                d["review"] = True
+                d["warnings"].append("sinking_opening_balance_unverified")
+            elif event in {"sinking_release", "sinking_unused_refund"}:
+                d.update(type="Refund", category="Sinking Fund")
+                # A source Refund is already recognised by the ledger; preserve it.
+                effective = amount if row.get("type") == "Refund" else (
+                    Decimal("0") if unresolved_funded_bill else covered.get(id(row), Decimal("0"))
+                )
+                if unresolved_funded_bill:
+                    d["review"] = True
+                    d["warnings"].append("sinking_balance_reconciliation_required")
             elif d["type"] in BUDGET_TYPES:
                 effective = amount
         d.update(effective_budget_amount_eur=_money(effective), investment_amount_eur=_money(investment),
                  transfer_amount_eur=_money(transfer))
-        if (not d["excluded"] and d["action"] == "reverse" and event == "sinking_release"
+        if (not d["excluded"] and event in {"sinking_release", "sinking_unused_refund"}
                 and amount > effective):
             d["warnings"].append("unrecognised_release_amount")
             d["review"] = True
