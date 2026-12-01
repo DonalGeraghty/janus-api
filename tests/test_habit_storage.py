@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from services.firebase import db_state
-from services.firebase.habits import HabitError, create_habit, save_checkin
+from services.firebase.habits import HabitError, create_habit, read_habits, save_checkin
 
 
 class HabitFirestoreTests(unittest.TestCase):
@@ -46,21 +46,30 @@ class HabitFirestoreTests(unittest.TestCase):
         for user in [{'account_id': 'generation-b'}, {'account_id': 'generation-a', 'account_deletion_in_progress': True}]:
             self.user = user
             with self.assertRaises(HabitError):
-                save_checkin('user@example.com', 'generation-a', 'read', '2026-10-09', {'completed': True, 'note': ''})
+                save_checkin('user@example.com', 'generation-a', 'read', '2026-10-09', {'completed': True})
             self.transaction.set.assert_not_called()
             self.transaction.delete.assert_not_called()
 
     def test_checkin_reads_current_schedule_before_writing(self):
         state = {'account_id': 'generation-a', 'habits': [{'id': 'read', 'start_date': '2026-10-09', 'schedule_history': [{'effective_from': '2026-10-09', 'days': [4], 'archived': False}]}], 'categories': [], 'groups': [], 'timezone': 'Europe/Dublin'}
         self.state_ref.get.return_value = SimpleNamespace(exists=True, to_dict=lambda: state)
-        result = save_checkin('user@example.com', 'generation-a', 'read', '2026-10-09', {'completed': True, 'note': 'Done'})
+        result = save_checkin('user@example.com', 'generation-a', 'read', '2026-10-09', {'completed': True})
         self.checkins.document.assert_called_with('read_2026-10-09')
         self.assertTrue(result['checkin']['completed'])
-        self.assertEqual(self.transaction.set.call_args.args[1]['note'], 'Done')
+        self.transaction.set.assert_called_once_with(
+            self.checkins.document.return_value,
+            {'habit_id': 'read', 'date': '2026-10-09', 'completed': True},
+            merge=True,
+        )
+        stored = {'habit_id': 'read', 'date': '2026-10-09', 'completed': True, 'note': 'Legacy stored note'}
+        self.checkins.stream.return_value = [SimpleNamespace(id='read_2026-10-09', to_dict=lambda: stored)]
+        today = read_habits('user@example.com', 'generation-a')['today_checkins']
+        self.assertEqual(today, [result['checkin']])
+        self.assertEqual(stored['note'], 'Legacy stored note')
 
     def test_configured_database_failure_never_uses_memory_fallback(self):
         self.user_ref.get.side_effect = RuntimeError('database offline')
         with self.assertRaises(HabitError) as failure:
-            save_checkin('user@example.com', 'generation-a', 'read', '2026-10-09', {'completed': True, 'note': ''})
+            save_checkin('user@example.com', 'generation-a', 'read', '2026-10-09', {'completed': True})
         self.assertEqual(failure.exception.status, 503)
         self.assertNotIn('user@example.com', db_state.habit_checkins_memory)

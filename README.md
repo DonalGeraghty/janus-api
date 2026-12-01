@@ -273,7 +273,7 @@ Passwords must contain at least eight characters. JWTs use HS256 and expire afte
 | `PUT/DELETE` | `/api/habits/{habit_id}` | Bearer JWT | Edit, reorder, archive/restore, or permanently delete a habit and its check-ins |
 | `PUT` | `/api/habits/settings` | Bearer JWT | Set the account's IANA habit timezone |
 | `GET` | `/api/habit-checkins` | Bearer JWT | List check-ins for an inclusive start/end date range of at most 366 days |
-| `PUT` | `/api/habits/{habit_id}/checkins/{date}` | Bearer JWT | Idempotently complete/undo a dated habit and save an optional note |
+| `PUT` | `/api/habits/{habit_id}/checkins/{date}` | Bearer JWT | Idempotently complete or undo a dated habit |
 | `POST` | `/api/habit-categories` or `/api/habit-groups` | Bearer JWT | Create a category or routine group |
 | `PUT/DELETE` | `/api/habit-categories/{id}` or `/api/habit-groups/{id}` | Bearer JWT | Rename/reorder/remove a label; removing it clears its habit associations |
 | `POST` | `/api/internal/push/reminders` | `X-Cron-Secret` | Dispatch due reminders from Cloud Scheduler |
@@ -393,7 +393,7 @@ The 282 allowed habit icons are defined in `core/habit_icons.json`, generated al
 
 Aether state is stored in `users/{email}/aether/state`; dated check-ins are separate `users/{email}/habit_checkins/{habit_id}_{date}` documents. State is bounded to 100 habits, 50 categories and 50 groups, with a byte-size guard below Firestore's document limit. Every read/write transaction checks the account generation and deletion marker. Cleanup is batched and retryable. The local in-memory fallback follows the same rules; configured Firestore failures fail closed.
 
-Habit input uses `name`, optional `description`, allowlisted `icon`, `colour` as `#RRGGBB`, unique `days` integers (0=Monday through 6=Sunday), nullable `category_id` and `group_id`, and a `start_date` from today through the next ten years. Updates accept these editable fields except start date, plus `archived` and `order`. Schedule/archive revisions are server-owned and take effect tomorrow or on a future start date. Check-ins require a strict boolean `completed` and optional `note` of at most 1000 characters. Future and pre-start check-ins are rejected, and an unscheduled day cannot be completed.
+Habit input uses `name`, optional `description`, allowlisted `icon`, `colour` as `#RRGGBB`, unique `days` integers (0=Monday through 6=Sunday), nullable `category_id` and `group_id`, and a `start_date` from today through the next ten years. Updates accept these editable fields except start date, plus `archived` and `order`. Schedule/archive revisions are server-owned and take effect tomorrow or on a future start date. Check-ins require a strict boolean `completed`. Future and pre-start check-ins are rejected, and an unscheduled day cannot be completed. Janus ignores the legacy `note` field on incoming writes and omits it from check-in responses and exports.
 
 The old `/api/workouts` and `/api/workouts/*` routes are retired and return 404. Guarded account deletion still purges historical workout documents.
 

@@ -54,6 +54,11 @@ def _query(collection, selection):
     return query
 
 
+def _checkin_record(entry_id, data):
+    fields = ('habit_id', 'date', 'completed')
+    return {'id': entry_id, **{field: data[field] for field in fields if field in data}}
+
+
 def _operate(email, account_id, operation, selection=None, deletion_token=None):
     """Read every required document before writing; guard deletion and generation."""
     email = normalize_user_email(email)
@@ -75,7 +80,10 @@ def _operate(email, account_id, operation, selection=None, deletion_token=None):
             if state.get('account_id') != account_id:
                 raise HabitError('Account generation does not match habit data', 409)
             previous = copy.deepcopy(state)
-            entries = [dict(item.to_dict(), id=item.id) for item in _query(collection, selection).stream(transaction=transaction)] if selection is not None else []
+            entries = []
+            if selection is not None:
+                entries = [_checkin_record(item.id, item.to_dict())
+                           for item in _query(collection, selection).stream(transaction=transaction)]
             result, writes, deletes = operation(state, entries)
             if len(json.dumps(state).encode('utf-8')) > 850_000:
                 raise HabitError('Habit storage limit reached. Archive or remove unused habits.', 409)
@@ -83,7 +91,8 @@ def _operate(email, account_id, operation, selection=None, deletion_token=None):
                 transaction.set(state_ref, state)
             for entry in writes:
                 payload = {key: value for key, value in entry.items() if key != 'id'}
-                transaction.set(collection.document(entry['id']), payload)
+                # Preserve fields from earlier versions while writing only the check-in state.
+                transaction.set(collection.document(entry['id']), payload, merge=True)
             for entry_id in deletes:
                 transaction.delete(collection.document(entry_id))
             if deletion_token and result == 0:
@@ -106,7 +115,7 @@ def _operate(email, account_id, operation, selection=None, deletion_token=None):
         store = db_state.habit_checkins_memory.get(email, {})
         entries = []
         if selection is not None:
-            entries = [copy.deepcopy(entry) for entry in store.values()
+            entries = [_checkin_record(entry_id, entry) for entry_id, entry in store.items()
                        if (not selection.get('habit_id') or entry['habit_id'] == selection['habit_id'])
                        and (not selection.get('start') or entry['date'] >= selection['start'])
                        and (not selection.get('end') or entry['date'] <= selection['end'])]
@@ -117,7 +126,7 @@ def _operate(email, account_id, operation, selection=None, deletion_token=None):
             raise HabitError('Habit storage limit reached', 409)
         db_state.habits_memory[email] = state
         for entry in writes:
-            db_state.habit_checkins_memory.setdefault(email, {})[entry['id']] = entry
+            db_state.habit_checkins_memory.setdefault(email, {}).setdefault(entry['id'], {}).update(entry)
         for entry_id in deletes:
             db_state.habit_checkins_memory.get(email, {}).pop(entry_id, None)
         if deletion_token and result == 0:
@@ -241,7 +250,7 @@ def save_checkin(email, account_id, habit_id, day, data):
             raise HabitError('Check-ins must be between the habit start date and today')
         if data['completed'] and not is_due(habit, chosen):
             raise HabitError('This habit was not scheduled on that date')
-        entry = dict(data, id=f'{habit_id}_{day}', habit_id=habit_id, date=day)
+        entry = {'id': f'{habit_id}_{day}', 'habit_id': habit_id, 'date': day, 'completed': data['completed']}
         return {'checkin': entry}, [entry], []
     return _operate(email, account_id, save)
 

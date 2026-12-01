@@ -62,15 +62,23 @@ class HabitApiTests(unittest.TestCase):
     def test_checkins_are_idempotent_correctable_and_removed_with_habit(self):
         habit = self.create()
         path = f"/api/habits/{habit['id']}/checkins/2026-10-09"
+        checkin_id = f"{habit['id']}_2026-10-09"
         for _ in range(2):
-            self.assertEqual(self.client.put(path, headers=self.headers, json={'completed': True, 'note': 'After dinner'}).status_code, 200)
+            response = self.client.put(path, headers=self.headers, json={'completed': True, 'note': 'From an older client'})
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn('note', response.json['checkin'])
+        stored = db_state.habit_checkins_memory['habits@example.com'][checkin_id]
+        self.assertNotIn('note', stored)
+        stored['note'] = 'Legacy stored note'
         state = self.client.get('/api/habits', headers=self.headers).get_json()
         self.assertEqual(state['stats'][habit['id']]['current'], 1)
         self.assertEqual(len(state['today_checkins']), 1)
+        self.assertNotIn('note', state['today_checkins'][0])
         result = self.client.get('/api/habit-checkins?start=2026-10-01&end=2026-10-31', headers=self.headers).get_json()
-        self.assertEqual(result['checkins'][0]['note'], 'After dinner')
+        self.assertNotIn('note', result['checkins'][0])
         self.assertEqual(len(result['checkins']), 1)
-        self.client.put(path, headers=self.headers, json={'completed': False, 'note': 'Corrected'})
+        self.assertEqual(self.client.put(path, headers=self.headers, json={'completed': False}).status_code, 200)
+        self.assertEqual(stored['note'], 'Legacy stored note')
         self.assertEqual(self.client.get('/api/habits', headers=self.headers).get_json()['stats'][habit['id']]['current'], 0)
         self.assertEqual(self.client.delete(f"/api/habits/{habit['id']}", headers=self.headers).status_code, 200)
         self.assertEqual(db_state.habit_checkins_memory['habits@example.com'], {})
