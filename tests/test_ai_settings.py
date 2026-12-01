@@ -110,11 +110,12 @@ class AISettingsApiTests(unittest.TestCase):
         )
         self.assertEqual(
             [model["id"] for model in payload["providers"][0]["models"]],
-            ["gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"],
+            ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"],
         )
         self.assertEqual(
             [model["id"] for model in payload["providers"][1]["models"]],
             [
+                "mistral-large-4-0",
                 "mistral-small-2603",
                 "mistral-large-2512",
                 "mistral-medium-3-5",
@@ -124,6 +125,9 @@ class AISettingsApiTests(unittest.TestCase):
         self.assertEqual(
             [model["id"] for model in payload["providers"][2]["models"]],
             [
+                "claude-sonnet-5-5",
+                "claude-opus-5-5",
+                "claude-haiku-5-5",
                 "claude-sonnet-5",
                 "claude-opus-5",
                 "claude-haiku-4-5-20251001",
@@ -170,6 +174,25 @@ class AISettingsApiTests(unittest.TestCase):
         )
         self.assertEqual(invalid_model.status_code, 400)
         self.assertEqual(invalid_model.get_json()["error"], "invalid_model")
+
+    def test_custom_model_requires_provider_verification_before_saving(self):
+        headers = self.register()
+        endpoint = "/api/user/ai-settings"
+        requested = {"provider": "openai", "model": "gpt-test-future"}
+        with (
+            patch("routes.ai_settings.get_ai_credential", return_value=(True, None, None)) as credential,
+            patch("routes.ai_settings.decrypt_api_key", return_value="example-key"),
+            patch("routes.ai_settings.provider_has_model", side_effect=[False, True]) as verify,
+            patch("routes.ai_settings.get_ai_credential_status", return_value=(True, None, None)),
+        ):
+            self.assertEqual(self.client.put(endpoint, headers=headers, json=requested).status_code, 409)
+            verify.assert_not_called()
+            credential.return_value = (True, None, {"ciphertext": "test-ciphertext"})
+            self.assertEqual(self.client.put(endpoint, headers=headers, json=requested).status_code, 400)
+            self.assertNotEqual(self.client.get(endpoint, headers=headers).json["selection"], requested)
+            self.assertEqual(self.client.put(endpoint, headers=headers, json=requested).json["selection"], requested)
+            self.assertEqual(self.client.get(endpoint, headers=headers).json["selection"], requested)
+            verify.assert_called_with("openai", "example-key", "gpt-test-future")
 
     def test_provider_key_is_verified_encrypted_v2_and_never_returned(self):
         headers = self.register()

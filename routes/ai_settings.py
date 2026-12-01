@@ -4,6 +4,7 @@ from flask import Blueprint, jsonify, request
 
 from services.firebase_service import (
     delete_ai_credential,
+    get_ai_credential,
     get_ai_credential_status,
     get_ai_selection,
     save_ai_credential,
@@ -12,10 +13,12 @@ from services.firebase_service import (
 from services.credential_service import (
     CredentialConfigurationError,
     CredentialEncryptionError,
+    decrypt_api_key,
     encrypt_api_key,
 )
 from services.ai_catalog import (
     SUPPORTED_PROVIDERS,
+    is_catalog_model,
     is_supported_model,
     is_supported_provider,
     provider_name,
@@ -28,9 +31,9 @@ from services.ai_errors import (
     AIRateLimitError,
     AIServiceError,
 )
-from services.ai_service import validate_provider_api_key as validate_api_key
+from services.ai_service import provider_has_model, validate_provider_api_key as validate_api_key
 from core.request_auth import authenticated_identity
-from services.ai_credentials import provider_billing_message
+from services.ai_credentials import provider_billing_message, stored_credential_aad_version
 from services.logging_service import get_flask_app_logger
 
 
@@ -328,6 +331,10 @@ def ai_settings_put():
         return jsonify(status="error", error="invalid_provider"), 400
     if not is_supported_model(provider, model):
         return jsonify(status="error", error="invalid_model"), 400
+    if not is_catalog_model(provider, model):
+        error = _check_custom_model(identity, provider, model)
+        if error:
+            return error
 
     saved, error, selection = save_ai_selection(
         email,
@@ -343,3 +350,34 @@ def ai_settings_put():
             message="AI settings could not be saved",
         ), 503
     return jsonify(status="success", selection=selection)
+
+
+def _check_custom_model(identity, provider, model):
+    if any(is_catalog_model(other, model) for other in SUPPORTED_PROVIDERS):
+        return _credential_error(provider, "invalid_model", "This model belongs to another provider.", 400)
+    email = identity["email"]
+    ok, _, credential = get_ai_credential(email, provider, identity["account_id"])
+    if not ok:
+        return _credential_error(provider, "credential_service_unavailable", "Secure credential storage is unavailable.", 503)
+    if not credential:
+        return _credential_error(provider, "provider_key_required", "Add an API key to check this model.", 409)
+
+    try:
+        key = decrypt_api_key(credential["ciphertext"], email, provider=provider,
+                              aad_version=stored_credential_aad_version(provider, credential))
+        if not provider_has_model(provider, key, model):
+            return _credential_error(provider, "invalid_model",
+                                     "This model is unavailable for your API key or does not support Nyx's AI features.", 400)
+    except (CredentialConfigurationError, CredentialEncryptionError):
+        return _credential_error(provider, "credential_service_unavailable", "Secure credential storage is unavailable.", 503)
+    except AIAuthenticationError:
+        return _credential_error(provider, "provider_key_invalid", "The provider rejected your API key.", 422)
+    except AIAuthorizationError:
+        return _credential_error(provider, "provider_access_denied", "Your API key cannot access this model.", 403)
+    except AIBillingError:
+        return _credential_error(provider, "provider_billing_required", provider_billing_message(provider), 402)
+    except AIRateLimitError:
+        return _credential_error(provider, "provider_rate_limited", "Model verification was rate limited. Try again shortly.", 429)
+    except AIServiceError:
+        return _credential_error(provider, "provider_unavailable", "The provider could not verify this model. Try again.", 502)
+    return None

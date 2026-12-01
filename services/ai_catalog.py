@@ -1,6 +1,7 @@
 """Server-owned AI provider and model catalog."""
 
 import os
+import re
 
 
 PROVIDER_CATALOG = (
@@ -8,6 +9,9 @@ PROVIDER_CATALOG = (
         "id": "openai",
         "name": "OpenAI",
         "models": (
+            {"id": "gpt-6.2-sol", "name": "GPT-6.2 Sol", "description": "A general-purpose model for meals and finance."},
+            {"id": "gpt-6.2-astra", "name": "GPT-6.2 Astra", "description": "For complex reasoning and analysis."},
+            {"id": "gpt-6-luna", "name": "GPT-6 Luna", "description": "For straightforward requests at lower cost."},
             {
                 "id": "gpt-5.6-sol",
                 "name": "GPT-5.6 Sol",
@@ -29,6 +33,7 @@ PROVIDER_CATALOG = (
         "id": "mistral",
         "name": "Mistral AI",
         "models": (
+            {"id": "mistral-large-4-0", "name": "Mistral Large 4", "description": "A general-purpose model with structured outputs and tool support."},
             {
                 "id": "mistral-small-2603",
                 "name": "Mistral Small 4",
@@ -50,6 +55,9 @@ PROVIDER_CATALOG = (
         "id": "anthropic",
         "name": "Claude (Anthropic)",
         "models": (
+            {"id": "claude-sonnet-5-5", "name": "Claude Sonnet 5.5", "description": "For everyday analysis and tool use."},
+            {"id": "claude-opus-5-5", "name": "Claude Opus 5.5", "description": "For more demanding analysis."},
+            {"id": "claude-haiku-5-5", "name": "Claude Haiku 5.5", "description": "For straightforward requests."},
             {
                 "id": "claude-sonnet-5",
                 "name": "Claude Sonnet 5",
@@ -99,7 +107,7 @@ def provider_name(provider):
     return _PROVIDER_NAMES[provider]
 
 
-def is_supported_model(provider, model):
+def is_catalog_model(provider, model):
     return (
         is_supported_provider(provider)
         and isinstance(model, str)
@@ -107,11 +115,20 @@ def is_supported_model(provider, model):
     )
 
 
+def is_supported_model(provider, model):
+    """Check ID syntax. Account settings verify non-catalog IDs with the provider before saving."""
+    return (
+        is_supported_provider(provider)
+        and isinstance(model, str)
+        and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}", model) is not None
+    )
+
+
 def default_model(provider):
     if not is_supported_provider(provider):
         raise ValueError("invalid_provider")
     configured_model = os.environ.get(_MODEL_ENVIRONMENT_VARIABLES[provider])
-    if is_supported_model(provider, configured_model):
+    if is_catalog_model(provider, configured_model):
         return configured_model
     return _FALLBACK_MODELS[provider]
 

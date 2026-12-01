@@ -22,6 +22,7 @@ def root():
             "login": "POST /api/auth/login",
             "current_user": "GET /api/auth/me",
             "delete_account": "DELETE /api/auth/account",
+            "export_account": "GET /api/auth/account/export",
             "get_ai_settings": "GET /api/user/ai-settings",
             "set_ai_settings": "PUT /api/user/ai-settings",
             "set_ai_credential": "PUT /api/user/ai-credentials/{provider}",
