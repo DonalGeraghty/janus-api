@@ -97,8 +97,9 @@ class FinanceSyncApiTests(unittest.TestCase):
         self.assertEqual(habit.status_code, 201, habit.json)
         habit_id = habit.json["habit"]["id"]
         checkin = self.client.put(f"/api/habits/{habit_id}/checkins/{day}", headers=self.headers,
-                                  json={"completed": True, "note": "After dinner"})
+                                  json={"completed": True})
         self.assertEqual(checkin.status_code, 200, checkin.json)
+        db_state.habit_checkins_memory["owner@example.com"][checkin.json["checkin"]["id"]]["note"] = "Legacy stored note"
         meal = self.client.post("/api/nutrition/entries", headers=self.headers,
                                 json={"items": [{"food": "Egg", "portion": "1 egg", "calories": 70, "protein_g": 6}]})
         self.assertEqual(meal.status_code, 201, meal.json)
@@ -123,7 +124,8 @@ class FinanceSyncApiTests(unittest.TestCase):
         payload = response.json
         self.assertEqual(payload["account"]["email"], "owner@example.com")
         self.assertEqual(payload["habits"]["habits"][0]["id"], habit_id)
-        self.assertEqual(payload["habits"]["checkins"][0]["note"], "After dinner")
+        self.assertTrue(payload["habits"]["checkins"][0]["completed"])
+        self.assertNotIn("note", payload["habits"]["checkins"][0])
         self.assertEqual(payload["nutrition_entries"][0]["total_calories"], 70)
         self.assertEqual(payload["finance"]["rule_history"][0]["rules"][0]["rule_id"], "EXPORT")
         self.assertTrue(payload["finance"]["ledger_included"])

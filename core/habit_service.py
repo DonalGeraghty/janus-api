@@ -68,9 +68,16 @@ class HabitLabelUpdate(BaseModel):
 
 
 class HabitCheckinInput(BaseModel):
-    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    model_config = ConfigDict(extra='forbid')
     completed: StrictBool
-    note: str = Field(default='', max_length=1000)
+
+    @model_validator(mode='before')
+    @classmethod
+    def discard_legacy_note(cls, value):
+        # Older Nyx builds send a note with every completion update.
+        if isinstance(value, dict) and 'note' in value:
+            return {key: item for key, item in value.items() if key != 'note'}
+        return value
 
 
 class HabitSettingsInput(BaseModel):
