@@ -290,11 +290,13 @@ Use either `date` or `start`/`end`, not both. Range responses include
 `pagination.start`, `pagination.end`, `pagination.limit`, and
 `pagination.truncated`.
 
-AI settings accept only these provider/model combinations:
+The AI settings catalog includes these presets alongside the previously supported models.
 
-- OpenAI: `gpt-5.6-sol`, `gpt-5.6-terra`, or `gpt-5.6-luna`
-- Mistral AI: `mistral-small-2603`, `mistral-large-2512`, or `mistral-medium-3-5`
-- Claude (Anthropic): `claude-opus-5`, `claude-sonnet-5`, or `claude-haiku-4-5-20251001`
+- OpenAI offers GPT-6.2 Sol, GPT-6.2 Astra, and GPT-6 Luna.
+- Mistral AI offers Mistral Large 4.
+- Claude (Anthropic) offers Sonnet 5.5, Opus 5.5, and Haiku 5.5.
+
+Enter an exact model ID to select a model outside the presets. Janus checks the model with the account's stored provider key before saving. Choose a model that supports structured responses for nutrition and function calling for Finance Ask.
 
 Existing users without saved AI settings default to OpenAI and `gpt-5.6-sol`. Selecting a provider does not delete any other provider's key. Meal analysis requests never fall back silently: when the selected provider has no stored key, the API returns `409 provider_key_required`.
 
@@ -332,6 +334,10 @@ An optional UUID `client_request_id` makes nutrition creation idempotent. Janus
 API derives an account-scoped document ID from it and returns the existing
 entry when a client retries, preventing duplicate records after an ambiguous
 network failure.
+
+### Account data export
+
+`GET /api/auth/account/export` returns the authenticated account's profile, AI selection, habits and check-ins, nutrition history, and finance rules and versions as a JSON attachment. It includes the imported ledger and net-worth report when a snapshot is available. If no snapshot is available, the response omits the ledger and sets `finance.ledger_included` to false. The endpoint does not initiate a Sheets import or export passwords, API keys, or connection tokens.
 
 ## Web Push reminders
 

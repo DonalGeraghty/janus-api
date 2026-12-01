@@ -11,6 +11,9 @@ from core.auth_service import (
 from services.firebase_service import delete_user_account, get_user_record_for_account_deletion
 from services.firebase.account_state import account_id_matches
 from core.request_auth import authenticated_identity, bearer_token
+from services.account_export import build_account_export
+from services.firebase.finance.rules import FinanceError
+from services.firebase.habits import HabitError
 from services.logging_service import get_flask_app_logger
 
 
@@ -75,6 +78,25 @@ def auth_me():
             "account_id": identity["account_id"],
         },
     )
+
+
+@blueprint.get("/api/auth/account/export")
+def auth_account_export():
+    identity = authenticated_identity()
+    if not identity:
+        response = jsonify(status="error", error="Sign in to download your data.")
+        response.status_code = 401
+    else:
+        try:
+            data = build_account_export(identity["email"], identity["account_id"])
+            response = jsonify(data)
+            date = data["exported_at"][:10]
+            response.headers["Content-Disposition"] = f'attachment; filename="nyx-data-{date}.json"'
+        except (FinanceError, HabitError) as error:
+            response = jsonify(status="error", error=str(error))
+            response.status_code = error.status
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @blueprint.delete("/api/auth/account")

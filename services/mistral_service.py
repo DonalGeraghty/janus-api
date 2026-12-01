@@ -103,6 +103,18 @@ def validate_api_key(api_key, email=None):
     return AICredentialValidation(api_key)
 
 
+def has_model(api_key, model):
+    try:
+        with Mistral(api_key=api_key, timeout_ms=KEY_VALIDATION_TIMEOUT_MS) as client:
+            info = client.models.retrieve(model_id=model)
+    except (errors.MistralError, httpx.RequestError, ValidationError, json.JSONDecodeError) as error:
+        if getattr(error, "status_code", None) == 404:
+            return False
+        _raise_mapped_mistral_error(error)
+    capabilities = getattr(info, "capabilities", None)
+    return bool(capabilities and capabilities.completion_chat and capabilities.function_calling)
+
+
 def analyze_meal(message, email, api_key, model):
     if not isinstance(message, str) or not message.strip():
         raise ValueError("message_required")

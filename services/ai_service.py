@@ -92,6 +92,10 @@ def validate_provider_api_key(provider, api_key, email=None):
     )
 
 
+def provider_has_model(provider, api_key, model):
+    return _call_provider(provider, "has_model", api_key, model)
+
+
 def analyze_meal(message, email, api_key, provider="openai", model=None):
     if not is_supported_provider(provider):
         raise ValueError("invalid_provider")

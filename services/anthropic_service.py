@@ -124,6 +124,17 @@ def validate_api_key(api_key, email=None, model=None):
     return AICredentialValidation(api_key)
 
 
+def has_model(api_key, model):
+    try:
+        with Anthropic(api_key=api_key, max_retries=0, timeout=KEY_VALIDATION_TIMEOUT_SECONDS) as client:
+            client.models.retrieve(model)
+    except (AnthropicError, ValidationError, json.JSONDecodeError) as error:
+        if getattr(error, "status_code", None) == 404:
+            return False
+        _raise_mapped_anthropic_error(error)
+    return True
+
+
 def analyze_meal(message, email, api_key, model=None):
     if not isinstance(message, str) or not message.strip():
         raise ValueError("message_required")

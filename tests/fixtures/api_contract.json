@@ -13,6 +13,12 @@
       ]
     },
     {
+      "path": "/api/auth/account/export",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
       "path": "/api/auth/login",
       "methods": [
         "POST"
@@ -361,6 +367,7 @@
       "delete_nutrition_entry": "DELETE /api/nutrition/entries/{entry_id}",
       "delete_openai_key": "DELETE /api/user/openai-key",
       "delete_push_subscription": "DELETE /api/user/push-subscriptions",
+      "export_account": "GET /api/auth/account/export",
       "finance_cashflow": "GET /api/finance/cashflow?period=&by=month|category",
       "finance_categories": "GET /api/finance/categories?period=",
       "finance_chat": "POST /api/finance/chat {message, history}",
