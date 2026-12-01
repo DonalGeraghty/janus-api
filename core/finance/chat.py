@@ -35,7 +35,7 @@ Mention gaps, stale imports or provisional accounting when relevant; don't descr
 Return a direct answer in readable Markdown, usually a few sentences. State the period and source
 limitations. Do not expose internal tool names or overwhelm the answer with snapshot diagnostics.
 If a tool or query limit is reached, explain the limit and what remains unknown. Never ask the user
-to pull a supported query you can run. Verified ledger budgets differ from session-only AI plans.
+to pull a supported query you can run.
 """
 
 PRIVACY_NOTE = ('Your question and the financial results needed to answer it are sent to your '

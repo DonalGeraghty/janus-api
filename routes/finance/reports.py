@@ -139,11 +139,3 @@ def sinking_funds():
     identity = g.finance_identity
     snapshot, rows = _rows(identity)
     return jsonify(status="success", meta=_meta(snapshot), sinking_funds=finance_calc.sinking_ledger(rows))
-
-
-@blueprint.get("/budgets")
-def budgets():
-    identity = g.finance_identity
-    snapshot, _rules = snapshot_and_rules(identity)
-    return jsonify(status="success", meta=_meta(snapshot),
-                   budgets={"available": False, "reason": "No confirmed budget tab in the ledger; budget charts stay hidden until verified budget data exists."})

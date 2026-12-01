@@ -1,4 +1,4 @@
-"""Habit endpoints and reviewable AI habit drafts."""
+"""Habit tracking endpoints."""
 
 from datetime import timedelta
 from functools import wraps
@@ -8,14 +8,7 @@ from core.habit_service import (HabitInput, HabitUpdate, HabitCheckinInput,
                                HabitLabelInput, HabitLabelUpdate, HabitSettingsInput, habit_today)
 from services.firebase.habits import (HabitError, read_habits, create_habit, update_habit,
                                      delete_habit, list_checkins, save_checkin, save_settings, manage_label)
-from services.ai_contract import HabitDraftResponse
-from services.ai_service import draft_habits
-from services.ai_errors import (AIAuthenticationError, AIAuthorizationError, AIBillingError,
-                               AIRateLimitError, AIServiceError)
-from services.credential_service import CredentialConfigurationError, CredentialEncryptionError
 from core.request_auth import authenticated_identity
-from services.ai_credentials import selected_ai_credential, stored_credential_aad_version
-from services.credential_service import decrypt_api_key
 
 
 blueprint = Blueprint('aether_habits', __name__)
@@ -84,41 +77,3 @@ def labels_manage(identity, kind, item_id=None):
         raise HabitError('Not found', 404)
     data = None if request.method == 'DELETE' else payload(HabitLabelInput if request.method == 'POST' else HabitLabelUpdate, request.method == 'PUT')
     return jsonify(status='success', **manage_label(identity['email'], identity['account_id'], kind, request.method, data, item_id)), 201 if request.method == 'POST' else 200
-
-@blueprint.post('/api/habits/draft')
-@protected
-def habits_draft(identity):
-    data = request.get_json(silent=True)
-    message = data.get('message') if isinstance(data, dict) else None
-    if not isinstance(message, str) or not message.strip() or len(message.strip()) > 2000:
-        raise HabitError('Describe your habits in 1 to 2000 characters')
-    email, account_id = identity['email'], identity['account_id']
-    selection, credential, error = selected_ai_credential(email, account_id)
-    if error:
-        return jsonify(status='error', error=error, message='Secure AI settings are unavailable.'), 503
-    provider = selection['provider']
-    if not credential:
-        return jsonify(status='error', error='provider_key_required', provider=provider,
-                       message='Connect your selected AI provider in Account to draft habits.'), 409
-    state = read_habits(email, account_id)
-    context = {'habits': [{'name': habit['name'], 'archived': habit['archived']} for habit in state['habits']],
-               'categories': [item['name'] for item in state['categories']], 'groups': [item['name'] for item in state['groups']]}
-    try:
-        api_key = decrypt_api_key(credential.get('ciphertext', ''), email, provider=provider,
-                          aad_version=stored_credential_aad_version(provider, credential))
-        draft = draft_habits(message.strip(), context, email, api_key, provider, selection['model'])
-        draft = HabitDraftResponse.model_validate(draft).model_dump()
-    except (CredentialConfigurationError, CredentialEncryptionError):
-        return jsonify(status='error', error='credential_service_unavailable', message='Secure credential storage is unavailable.'), 503
-    except (AIAuthenticationError, AIAuthorizationError, AIBillingError, AIRateLimitError, AIServiceError, ValidationError) as failure:
-        mappings = [(AIAuthenticationError, 'provider_key_invalid', 'Your provider key is no longer valid.', 422),
-                    (AIAuthorizationError, 'provider_access_denied', 'Your provider key does not allow this model.', 403),
-                    (AIBillingError, 'provider_billing_required', 'Your provider account needs billing or credit.', 402),
-                    (AIRateLimitError, 'provider_rate_limited', 'Your AI provider is busy. Try again shortly.', 429)]
-        code, detail, status = 'provider_unavailable', 'Could not draft habits. Try again shortly.', 502
-        for error_type, mapped_code, mapped_detail, mapped_status in mappings:
-            if isinstance(failure, error_type):
-                code, detail, status = mapped_code, mapped_detail, mapped_status
-                break
-        return jsonify(status='error', error=code, provider=provider, message=detail), status
-    return jsonify(status='success', draft=draft)

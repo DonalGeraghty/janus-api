@@ -6,27 +6,22 @@ from unittest.mock import patch
 import anthropic
 import httpx
 
-from core.nutrition_service import MealRecommendationInput
 from services.ai_contract import (
     MAX_MEAL_MESSAGE_LENGTH,
     MEAL_ANALYSIS_PROMPT,
-    MEAL_RECOMMENDATION_PROMPT,
     MealAnalysis,
-    MealRecommendation,
 )
 from services.anthropic_service import (
     GENERATION_MAX_RETRIES,
     GENERATION_TIMEOUT_SECONDS,
     KEY_VALIDATION_TIMEOUT_SECONDS,
     MEAL_ANALYSIS_MAX_TOKENS,
-    MEAL_RECOMMENDATION_MAX_TOKENS,
     AnthropicAuthenticationError,
     AnthropicAuthorizationError,
     AnthropicBillingError,
     AnthropicRateLimitError,
     AnthropicServiceError,
     analyze_meal,
-    recommend_meals,
     validate_api_key,
     _raise_mapped_anthropic_error,
 )
@@ -59,65 +54,10 @@ SAMPLE_ANALYSIS = {
     "clarification_question": "",
 }
 
-SAMPLE_RECOMMENDATION = {
-    "summary": "Two protein-focused meals.",
-    "meals": [
-        {
-            "name": "Chicken bowl",
-            "items": [
-                {
-                    "food": "Chicken breast",
-                    "portion": "150 g",
-                    "calories": 250,
-                    "protein_g": 45,
-                },
-                {
-                    "food": "Vegetables",
-                    "portion": "1 cup",
-                    "calories": 100,
-                    "protein_g": 5,
-                },
-            ],
-            "rationale": "High protein with vegetables.",
-        },
-        {
-            "name": "Yogurt and fruit",
-            "items": [
-                {
-                    "food": "Greek yogurt",
-                    "portion": "200 g",
-                    "calories": 150,
-                    "protein_g": 20,
-                },
-                {
-                    "food": "Berries",
-                    "portion": "100 g",
-                    "calories": 50,
-                    "protein_g": 1,
-                },
-            ],
-            "rationale": "A light protein-rich meal.",
-        },
-    ],
-    "assumptions": [],
-}
-
-
 def _response_with(parsed, stop_reason="end_turn"):
     return SimpleNamespace(
         parsed_output=parsed,
         stop_reason=stop_reason,
-    )
-
-
-def _context():
-    return MealRecommendationInput(
-        current_calories=1200,
-        current_protein_g=80,
-        target_calories=2000,
-        target_protein_g=140,
-        meals_remaining=2,
-        preferences="No shellfish",
     )
 
 
@@ -323,89 +263,6 @@ class AnthropicMealAnalysisTests(unittest.TestCase):
                     )
                     with self.assertRaises(expected_error):
                         analyze_meal("Two eggs", EMAIL, API_KEY, MODEL)
-
-
-class AnthropicMealRecommendationTests(unittest.TestCase):
-    @patch("services.anthropic_service.Anthropic")
-    def test_recommendation_uses_context_and_recalculates_all_totals(
-        self,
-        anthropic_mock,
-    ):
-        parsed = MealRecommendation.model_validate(SAMPLE_RECOMMENDATION)
-        client = anthropic_mock.return_value.__enter__.return_value
-        client.messages.parse.return_value = _response_with(parsed)
-
-        result = recommend_meals(_context(), EMAIL, API_KEY, MODEL)
-
-        self.assertEqual(result["meals"][0]["total_calories"], 350)
-        self.assertEqual(result["meals"][0]["total_protein_g"], 50.0)
-        self.assertEqual(result["plan_total_calories"], 550)
-        self.assertEqual(result["plan_total_protein_g"], 71.0)
-        self.assertEqual(result["projected_daily_calories"], 1750)
-        self.assertEqual(result["projected_daily_protein_g"], 151.0)
-        self.assertEqual(result["calorie_budget_remaining"], 800)
-        self.assertEqual(result["protein_remaining_g"], 60.0)
-
-        anthropic_mock.assert_called_once_with(
-            api_key=API_KEY,
-            max_retries=GENERATION_MAX_RETRIES,
-            timeout=GENERATION_TIMEOUT_SECONDS,
-        )
-        request = client.messages.parse.call_args.kwargs
-        self.assertEqual(request["model"], MODEL)
-        self.assertEqual(
-            request["max_tokens"],
-            MEAL_RECOMMENDATION_MAX_TOKENS,
-        )
-        self.assertEqual(request["system"], MEAL_RECOMMENDATION_PROMPT)
-        self.assertIs(request["output_format"], MealRecommendation)
-        self.assertNotIn("temperature", request)
-        self.assertNotIn("top_p", request)
-        self.assertNotIn("top_k", request)
-        prompt_context = json.loads(request["messages"][0]["content"])
-        self.assertEqual(prompt_context["calories_eaten_today"], 1200)
-        self.assertEqual(prompt_context["remaining_calorie_budget"], 800)
-        self.assertEqual(prompt_context["remaining_protein_target_g"], 60.0)
-        self.assertEqual(prompt_context["meals_remaining"], 2)
-        self.assertEqual(
-            prompt_context["dietary_preferences_or_restrictions"],
-            "No shellfish",
-        )
-        self.assertNotIn(EMAIL, str(request))
-
-    @patch("services.anthropic_service.Anthropic")
-    def test_recommendation_requires_the_requested_number_of_meals(
-        self,
-        anthropic_mock,
-    ):
-        one_meal = {
-            **SAMPLE_RECOMMENDATION,
-            "meals": SAMPLE_RECOMMENDATION["meals"][:1],
-        }
-        client = anthropic_mock.return_value.__enter__.return_value
-        client.messages.parse.return_value = _response_with(
-            MealRecommendation.model_validate(one_meal)
-        )
-
-        with self.assertRaisesRegex(
-            AnthropicServiceError,
-            "wrong number of meals",
-        ):
-            recommend_meals(_context(), EMAIL, API_KEY, MODEL)
-
-    @patch("services.anthropic_service.Anthropic")
-    def test_recommendation_rejects_missing_parsed_output(
-        self,
-        anthropic_mock,
-    ):
-        client = anthropic_mock.return_value.__enter__.return_value
-        client.messages.parse.return_value = _response_with(None)
-
-        with self.assertRaisesRegex(
-            AnthropicServiceError,
-            "no structured meal recommendation",
-        ):
-            recommend_meals(_context(), EMAIL, API_KEY, MODEL)
 
 
 if __name__ == "__main__":

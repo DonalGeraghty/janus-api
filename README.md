@@ -1,23 +1,12 @@
 # Janus API
 
-Janus API is the shared backend for three sibling frontends — [Aether](https://github.com/DonalGeraghty/aether) (habits), [Minerva](https://github.com/DonalGeraghty/minerva) (personal finance), and [Nyx](https://github.com/DonalGeraghty/nyx) (nutrition). It provides authentication, encrypted per-user AI credentials, selectable AI models, habit drafting and tracking, meal analysis, finance rules and read-only Sheets access, and account-owned storage.
+Janus API is the shared backend for three sibling frontends — [Aether](https://github.com/DonalGeraghty/aether) (habits), [Minerva](https://github.com/DonalGeraghty/minerva) (personal finance), and [Nyx](https://github.com/DonalGeraghty/nyx) (nutrition). It provides authentication, encrypted per-user AI credentials, selectable AI models, habit tracking, meal analysis, finance rules and read-only Sheets access, and account-owned storage.
 
 Read-only ledger sync: `POST /api/finance/sync` reads the account's workbook (`combined data` A:Q) with an automatically refreshed service-account token (or an existing legacy token), mapping columns by header name. Sheets native values are parsed explicitly (1900-system serial dates, native numerics); money is handled as `Decimal` and serialized as decimal strings with `currency: EUR`, timezone `Europe/Dublin`; unknown values stay null, never zero. Snapshots are derived, in-memory and per-account: one sync lock per account, atomic swap on success, and a failed or rejected sync retains the last good snapshot with `stale: true` (a 401/403 from Google maps to 409 `sheets_reconnect_required`). After a restart the status endpoint reports `sync_required` rather than empty data. The snapshot cache is never shared across instances or treated as durable; a private Cloud Storage snapshot is the follow-up if multi-instance stability is required. Janus never writes to the workbook.
 
 Read API: every endpoint reads one pinned snapshot (meta carries `snapshot_id` + `rule_set_version`; no mixed versions) and requires a prior successful sync (`409 sync_required` otherwise). Periods are whole calendar months in Europe/Dublin (`this_month` default, `last_month`, `last_3/6/12` including current, `ytd`, `all`, or custom `start`/`end`); missing months are reported as gaps, never zeros. Budget math sums signed Amount EUR for Income/Expense/Refund with inclusion YES, applies active rules deterministically (priority desc, rule_id asc; first match per independent effect wins) with per-row reasons, excludes transfers/savings/Food Pot from budget cash flow, reports investment principal separately, never subtracts Fee EUR twice, counts receipt groups once, and enforces duplicate/failed/reverted exclusions in code regardless of rules. The sinking fund keeps a stateful recognised-balance ledger across all history; unknown opening recognition blocks unsupported exclusions and is flagged provisional. Money is Decimal, serialized as decimal strings in EUR.
 
 Finance agent: `POST /api/finance/chat` requires a synced snapshot and the account's selected, KMS-stored AI credential. Minerva starts with a small overview, then chooses native OpenAI/Anthropic/Mistral tools for exact scoped totals, spending breakdowns, monthly cashflow, period comparisons, small transaction pages and financial status. Janus validates every argument, scopes every read to the authenticated account and performs all arithmetic. Results label periods, filters, refunds, missing months and pagination. Responses carry the sources checked, snapshot/current-rule metadata, coverage, stale flag and a privacy note; they are `no-store` and financial payloads are never logged. Every provider round and final answer rechecks that the pinned evidence has not changed.
-
-## Monthly AI budget planning
-
-Minerva's Budget tab reads `GET /api/finance/budget/context` for the current Dublin calendar month plus six complete prior months. Context uses canonical rule-adjusted amounts, monthly categories, bounded merchant/payment-day patterns and recent transactions, coverage gaps, and a dated cash snapshot when recognized. Existing cash reserves are never added as income. Context is bounded to 60 KiB; truncation is disclosed and oversized category histories fail explicitly.
-
-`POST /api/finance/budget/plan` accepts an empty object and uses the account's selected OpenAI, Mistral or Anthropic credential. The LLM infers remaining income, bills, seasonal costs and three approaches (Save more, Balanced, More flexibility). Provider-native structured output supplies category reasons, limits and one short analysis paragraph per approach (at most 400 characters). All three paragraphs are generated together; the UI switches between them without another provider call. Janus normalizes unambiguous category casing and numeric cents, and checks dates, monotonic limits, fixed-cost consistency and bill reserves. Already-spent categories omitted from the forecast retain their actual spending with an explicit zero-future-allowance reason. A failed structure or business check gets at most one automatic repair attempt against the same evidence; failures return a safe validation reason without logging financial payloads. Janus computes monthly limits using Decimal; Minerva projects the remaining balance against current actuals. A changed import, connection or rule set during inference rejects publication; stale data requires a successful import first. Prompts, answers and plans are not stored by Janus and responses are no-store. Minerva keeps the selected plan only in its account-scoped browser session. The retired notes, cushion, correction and no-change-forecast paths have been removed. Deploy the simplified Minerva frontend before this backend (the new empty request also works with the preceding API).
-
-Budget assessment progress: clients may send `Accept: application/x-ndjson` to receive live `progress` events (`checking`, `reviewing`, `preparing`, and `refining` during repair), followed by one `result` or `error`. A streamed error carries its effective `http_status` and the existing error payload because response headers have already been sent. Other clients retain the JSON response and normal HTTP status codes. Streams are no-store with proxy buffering disabled. The isolated local demo adds brief illustrative pauses between stages; production does not.
-
-
-The original `/api/finance/budgets` endpoint still describes availability of verified workbook budgets; AI suggestions are a separate planning feature. The local demo returns an explicitly illustrative synthetic plan without calling a provider.
 
 ## Retired flashcard functionality
 
@@ -70,7 +59,6 @@ Snapshots and sync statuses are bound to the account generation, workbook, conne
 | `GET` | `/api/finance/categories`, `/merchants`, `/trends` | Server-side aggregates over a period |
 | `GET` | `/api/finance/net-worth` | Dated snapshot-tab balances; subtotals never double counted; explicit unavailable state when the tab is missing/unrecognized |
 | `GET` | `/api/finance/sinking-funds` | Stateful recognised-balance ledger; provisional until the opening balance is verified |
-| `GET` | `/api/finance/budgets` | Explicit `available: false` until verified budget data exists |
 | `POST` | `/api/finance/chat` | `{message, history?}` read-only finance agent with scoped native tool calls; exact server-computed totals and source metadata; no write tools; prompt/answer not persisted |
 | `GET` | `/api/finance/rules?include_deleted=&scope=&status=` | List rules and the current `rule_set_version` |
 | `POST` | `/api/finance/rules` | Create one validated rule (201) |
@@ -101,9 +89,7 @@ Storage lives under `users/{email}` in Firestore: `finance_rules/{rule_id}`, `fi
 - Persist each user's selected provider and model
 - Analyze meal descriptions with structured responses from the selected model (Nyx)
 - Create, list, update, and delete user-owned nutrition entries (Nyx)
-- Generate structured meal recommendations from today's calorie and protein progress (Nyx)
 - Manage Aether habits, categories, groups, schedules, timezone settings, dated check-ins, and streak statistics
-- Draft reviewable habits from intentions using the selected AI provider and existing habit/label context
 - Store opt-in Web Push settings/subscriptions and dispatch local-time reminders
 - Delete credentials, nutrition data, workout history, and flashcards when an account is removed
 - Delete habit definitions and check-ins as part of guarded account deletion
@@ -170,7 +156,7 @@ of invented transactions and horizontal wealth snapshots relative to today's
 Europe/Dublin date. Data and edits reset on restart; tokens expire on restart.
 Responses identify the source as `local_demo`. No Firestore, Sheets, KMS or AI
 credentials are needed or used. AI requests and external connection changes are
-disabled. Budgets remain unavailable and sinking recognition remains provisional.
+disabled. Sinking recognition remains provisional.
 This preview does not verify the accounting corrections described in the handoff.
 Production still uses `app:app`; the demo is bound to loopback only.
 
@@ -266,7 +252,6 @@ Passwords must contain at least eight characters. JWTs use HS256 and expire afte
 | `POST/DELETE` | `/api/user/push-subscriptions` | Bearer JWT | Add or remove this device's Push subscription |
 | `PUT/GET/DELETE` | `/api/user/openai-key` | Bearer JWT | Compatibility alias for the OpenAI credential |
 | `POST` | `/api/nutrition/analyze` | Bearer JWT | Analyze a meal without saving it |
-| `POST` | `/api/nutrition/recommend` | Bearer JWT | Recommend meals for the rest of the day |
 | `POST` | `/api/nutrition/entries` | Bearer JWT | Save a reviewed nutrition entry |
 | `GET` | `/api/nutrition/entries` | Bearer JWT | List entries, optionally filtered by date |
 | `PUT` | `/api/nutrition/entries/{entry_id}` | Bearer JWT | Replace an owned entry and recalculate totals |
@@ -279,7 +264,6 @@ Passwords must contain at least eight characters. JWTs use HS256 and expire afte
 | `PUT` | `/api/habits/{habit_id}/checkins/{date}` | Bearer JWT | Idempotently complete/undo a dated habit and save an optional note |
 | `POST` | `/api/habit-categories` or `/api/habit-groups` | Bearer JWT | Create a category or routine group |
 | `PUT/DELETE` | `/api/habit-categories/{id}` or `/api/habit-groups/{id}` | Bearer JWT | Rename/reorder/remove a label; removing it clears its habit associations |
-| `POST` | `/api/habits/draft` | Bearer JWT | Draft up to eight editable habits without saving them |
 | `POST` | `/api/internal/push/reminders` | `X-Cron-Secret` | Dispatch due reminders from Cloud Scheduler |
 | `GET` | `/health` | No | Return service and database status |
 | `GET` | `/` | No | List the available endpoints |
@@ -304,13 +288,12 @@ AI settings accept only these provider/model combinations:
 - Mistral AI: `mistral-small-2603`, `mistral-large-2512`, or `mistral-medium-3-5`
 - Claude (Anthropic): `claude-opus-5`, `claude-sonnet-5`, or `claude-haiku-4-5-20251001`
 
-Existing users without saved AI settings default to OpenAI and `gpt-5.6-sol`. Selecting a provider does not delete any other provider's key. Meal analysis, habit drafting, and recommendation requests never fall back silently: when the selected provider has no stored key, the API returns `409 provider_key_required`.
+Existing users without saved AI settings default to OpenAI and `gpt-5.6-sol`. Selecting a provider does not delete any other provider's key. Meal analysis requests never fall back silently: when the selected provider has no stored key, the API returns `409 provider_key_required`.
 
 Credential setup authenticates keys with provider model-metadata endpoints and
 does not spend inference tokens. A key can be stored when the provider reports
 that billing or credit is required; the successful response includes a
-non-fatal `provider_billing_required` warning. Actual analysis and recommendation
-requests return `402 provider_billing_required` when the account has no
+non-fatal `provider_billing_required` warning. Meal analysis requests return `402 provider_billing_required` when the account has no
 available credit or has reached its spending limit. Authentication, permission,
 rate-limit, and provider-availability failures remain distinct.
 
@@ -388,7 +371,7 @@ Protected data is scoped through the authenticated email. The API currently allo
 
 ## Tests
 
-Aether's 282 allowed habit icons are defined in `core/habit_icons.json`, generated alongside the frontend's searchable icon catalog. Manual create/update validation and AI drafts use the same enum. To update both catalogs, run `node scripts/generate-habit-icons.mjs ../janus-api/core/habit_icons.json` from the Aether repository. Existing icon IDs remain valid.
+Aether's 282 allowed habit icons are defined in `core/habit_icons.json`, generated alongside the frontend's searchable icon catalog. Janus uses this catalog to validate habit creation and updates. To update both catalogs, run `node scripts/generate-habit-icons.mjs ../janus-api/core/habit_icons.json` from the Aether repository. Existing icon IDs remain valid.
 
 Aether state is stored in `users/{email}/aether/state`; dated check-ins are separate `users/{email}/habit_checkins/{habit_id}_{date}` documents. State is bounded to 100 habits, 50 categories and 50 groups, with a byte-size guard below Firestore's document limit. Every read/write transaction checks the account generation and deletion marker. Cleanup is batched and retryable. The local in-memory fallback follows the same rules; configured Firestore failures fail closed.
 
@@ -396,7 +379,7 @@ Habit input uses `name`, optional `description`, allowlisted `icon`, `colour` as
 
 The old `/api/workouts` and `/api/workouts/*` routes are retired and return 404. Historical workout documents remain stored and are still purged by guarded account deletion. Coordinate this deployment with the habit-based Aether frontend; older workout clients are no longer supported.
 
-Streaks count consecutive scheduled completions, skip unscheduled dates, and treat an unfinished today as pending. The last-30-day rate includes elapsed scheduled dates and a completed today. Bootstrap statistics read the account's full check-in history for exact lifetime streaks; calendar range requests query only the requested dates. AI drafts use `{ "message": "..." }`, at most 2000 characters. Context comes from the authenticated account, and the draft is validated across OpenAI, Mistral, and Anthropic.
+Streaks count consecutive scheduled completions, skip unscheduled dates, and treat an unfinished today as pending. The last-30-day rate includes elapsed scheduled dates and a completed today. Bootstrap statistics read the account's full check-in history for exact lifetime streaks; calendar range requests query only the requested dates.
 
 Run the complete test suite:
 
@@ -539,7 +522,7 @@ Nyx (React/Vite, Cloud Run)      ─┘                                 │     
 
 ## Finance code organization
 
-`core/finance/budget_models.py` defines the Budget request and structured provider response schemas; `core/finance/budget.py` builds evidence and reconciles proposals. Reports and Budget share `services/finance/evidence.py` for owner-scoped snapshots and current rules. The bounded agent loop lives in `core/finance/chat.py`; `core/finance/agent_queries.py` validates tools and calculates results against one interpreted snapshot. `services/ai_tools.py` translates result messages into each provider protocol. Provider-neutral key validation lives in `services/ai_validation.py`; each provider adapter retains its own SDK calls and error handling.
+Reports and Ask share `services/finance/evidence.py` for owner-scoped snapshots and current rules. The bounded agent loop lives in `core/finance/chat.py`; `core/finance/agent_queries.py` validates tools and calculates results against one interpreted snapshot. `services/ai_tools.py` translates result messages into each provider protocol. Provider-neutral key validation lives in `services/ai_validation.py`; each provider adapter retains its own SDK calls and error handling.
 
 ## Finance agent limits
 

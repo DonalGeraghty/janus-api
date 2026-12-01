@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, jsonify, request
 from pydantic import ValidationError
-from core.nutrition_service import MealRecommendationInput, NutritionEntryInput
+from core.nutrition_service import NutritionEntryInput
 from services.firebase_service import (
     create_nutrition_entry,
     delete_nutrition_entry,
@@ -24,7 +24,7 @@ from services.ai_errors import (
     AIRateLimitError,
     AIServiceError,
 )
-from services.ai_service import analyze_meal, recommend_meals
+from services.ai_service import analyze_meal
 from services.ai_contract import MAX_MEAL_MESSAGE_LENGTH
 from core.request_auth import authenticated_identity
 from services.ai_credentials import (
@@ -146,113 +146,6 @@ def nutrition_analyze():
         ), 502
 
     return jsonify(status="success", analysis=analysis)
-
-
-@blueprint.post("/api/nutrition/recommend")
-def nutrition_recommend():
-    identity = authenticated_identity()
-    if not identity:
-        return jsonify(status="error", error="Unauthorized"), 401
-    email = identity["email"]
-
-    try:
-        recommendation_input = MealRecommendationInput.model_validate(
-            request.get_json(silent=True) or {}
-        )
-    except ValidationError:
-        return jsonify(
-            status="error",
-            error="invalid_recommendation_request",
-            message="Enter valid nutrition targets and choose one to three meals",
-        ), 400
-
-    selection, credential, error = selected_ai_credential(
-        email,
-        identity["account_id"],
-    )
-    if error:
-        logger.error("Credential read failed for %s: %s", email, error)
-        return jsonify(
-            status="error",
-            error=error,
-            message=(
-                "AI settings are unavailable"
-                if error == "settings_service_unavailable"
-                else "Secure credential storage is unavailable"
-            ),
-        ), 503
-    if not credential:
-        provider = selection["provider"]
-        return jsonify(
-            status="error",
-            error="provider_key_required",
-            provider=provider,
-            message=(
-                f"Add your {provider_name(provider)} API key before requesting "
-                "meal recommendations"
-            ),
-        ), 409
-
-    provider = selection["provider"]
-    model = selection["model"]
-    try:
-        api_key = decrypt_api_key(
-            credential.get("ciphertext", ""),
-            email,
-            provider=provider,
-            aad_version=stored_credential_aad_version(provider, credential),
-        )
-        recommendation = recommend_meals(
-            recommendation_input, email, api_key, provider, model
-        )
-    except (CredentialConfigurationError, CredentialEncryptionError) as error:
-        logger.error("Credential decryption unavailable: %s", type(error).__name__)
-        return jsonify(
-            status="error",
-            error="credential_service_unavailable",
-            message="Secure credential storage is unavailable",
-        ), 503
-    except AIAuthenticationError:
-        return jsonify(
-            status="error",
-            error="provider_key_invalid",
-            provider=provider,
-            message=f"Your {provider_name(provider)} API key is no longer valid",
-        ), 422
-    except AIAuthorizationError:
-        return jsonify(
-            status="error",
-            error="provider_access_denied",
-            provider=provider,
-            message=(
-                f"Your {provider_name(provider)} API key does not have the "
-                "required API access"
-            ),
-        ), 403
-    except AIBillingError:
-        return jsonify(
-            status="error",
-            error="provider_billing_required",
-            provider=provider,
-            message=provider_billing_message(provider),
-        ), 402
-    except AIRateLimitError:
-        return jsonify(
-            status="error",
-            error="provider_rate_limited",
-            provider=provider,
-            message="Meal recommendations are temporarily busy",
-        ), 429
-    except AIServiceError as error:
-        logger.error("Meal recommendation failed: %s", error)
-        return jsonify(
-            status="error",
-            error="provider_unavailable",
-            provider=provider,
-            message="Meal recommendation failed",
-        ), 502
-
-    return jsonify(status="success", recommendation=recommendation)
 
 
 @blueprint.post("/api/nutrition/entries")
