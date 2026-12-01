@@ -71,7 +71,10 @@ def action_value_error(rule):
 
 
 def is_executable(rule):
-    return rule.get("scope") == "janus" and rule.get("action") in EXECUTABLE_ACTIONS
+    kind, action = rule.get("type"), rule.get("action")
+    # Existing reporting flags annotate rows without changing their accounting.
+    return (rule.get("scope") == "janus" and kind != "workflow"
+            and (kind != "reporting" or action == "flag") and action in EXECUTABLE_ACTIONS)
 
 
 def validate_fields(data, strict=True):
@@ -283,12 +286,19 @@ def evaluate_rows(rules, rows):
     active = active_executable_rules(rules)
     results = []
     for index, row in enumerate(derive_rows(rules, rows)):
-        matches, _selected = matching_rule_effects(active, row)
+        matches, selected = matching_rule_effects(active, row)
         interpretation = row["derived"]
+        outcome = interpretation
+        if not interpretation["rule_id"] and any(field not in rows[index] for field in
+                                                 ("transaction_id", "date", "month", "amount_eur", "include_provisional_totals")):
+            # Older clients submit predicate-only samples. Preview the matching
+            # rule while applied_rules still reflects actual ledger execution.
+            outcome = next((rule for rule in selected if ACTION_EFFECTS[rule["action"]] == "accounting"),
+                           selected[0] if selected else {})
         results.append({
             "index": index,
-            "outcome": None if interpretation["rule_id"] is None else {
-                key: interpretation[key] for key in ("rule_id", "action", "action_value")
+            "outcome": None if not outcome.get("rule_id") else {
+                key: outcome.get(key, "") for key in ("rule_id", "action", "action_value")
             },
             "derived": interpretation,
             "matches": [

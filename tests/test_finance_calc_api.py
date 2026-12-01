@@ -157,9 +157,15 @@ class AcceptanceCaseTests(unittest.TestCase):
 
     def test_release_reverses_once(self):
         rows = [row(transaction_id="c", type="Transfer", amount_eur="-100", event_type="sinking_contribution_outgoing", fund_purpose="local_property_tax"),
-                row(transaction_id="r", type="Transfer", amount_eur="100", event_type="sinking_release", fund_purpose="local_property_tax")]
-        self.assertEqual(totals(rows)["spending"], "0.00")
-        ledger = finance_calc.sinking_ledger(derived(rows))
+                row(transaction_id="r", type="Transfer", amount_eur="100", event_type="sinking_release", fund_purpose="local_property_tax"),
+                row(transaction_id="extra", type="Transfer", amount_eur="100", event_type="sinking_unused_refund", fund_purpose="local_property_tax", date="2026-11-06")]
+        summary = totals(rows)
+        self.assertEqual((summary["income"], summary["spending"], summary["refunds"], summary["net"]),
+                         ("0.00", "-100.00", "100.00", "0.00"))
+        processed = derived(rows)
+        self.assertEqual(processed[1]["derived"]["type"], "Refund")
+        self.assertIn("unrecognised_release_amount", processed[2]["derived"]["warnings"])
+        ledger = finance_calc.sinking_ledger(processed)
         self.assertEqual(ledger["current_recognised_balance"], "0.00")
 
     def test_investment_principal_is_not_consumption_or_income(self):
@@ -230,25 +236,118 @@ class AcceptanceCaseTests(unittest.TestCase):
         self.assertEqual(parse_date(46023), "2026-01-01")
 
     def test_real_schema_sinking_events_and_all_aggregates(self):
+        from core.finance.agent_queries import FinanceQueries
+
         grid = [HEADER,
-                ["a", serial(2026, 10, 1), "2026-10", "MONZO", "Transfer to Sinking Fund", "", -1800, 0, "Transfer", "Transfers", "Financial", "", "Imported", "", None, "YES", ""],
+                ["a", serial(2026, 10, 1), "2026-10", "MONZO", "Sinking fund contribution", "", -1800, 0, "Expense", "Tax", "Financial", "", "Imported", "", None, "YES", ""],
                 ["b", serial(2026, 10, 1), "2026-10", "MONZO", "Sinking Fund contribution receiving", "", 1800, 0, "Transfer", "Transfers", "Financial", "", "Imported", "", None, "YES", ""],
-                ["c", serial(2026, 11, 1), "2026-11", "BOI", "Apartment management fee", "", -2000, 0, "Expense", "Housing", "Fixed Essential", "", "Imported", "Paid from sinking fund", None, "YES", ""],
-                ["d", serial(2026, 11, 2), "2026-11", "BOI", "Unknown inclusion", "", -300, 0, "Expense", "Housing", "", "", "Imported", "", None, "", ""]]
-        rows, warnings, errors = rows_to_transactions(grid)
+                ["c", serial(2026, 11, 1), "2026-11", "BOI", "Apartment management fee", "", -200, 0, "Expense", "Housing", "Fixed Essential", "", "Imported", "Unfunded portion after sinking fund payment", None, "YES", ""],
+                ["d", serial(2026, 11, 2), "2026-11", "BOI", "Unknown inclusion", "", -300, 0, "Expense", "Housing", "", "", "Imported", "", None, "", ""],
+                ["e", serial(2026, 11, 5), "2026-11", "REVOLUT", "Unused sinking fund refund", "", 50, 0, "Refund", "Tax", "", "", "Imported", "", None, "YES", ""]]
+        rows, _, errors = rows_to_transactions(grid)
         self.assertFalse(errors)
         processed = derived(rows)
         self.assertEqual(processed[0]["derived"]["effective_budget_amount_eur"], "-1800.00")
+        self.assertEqual(processed[0]["derived"]["category"], "Tax")
+        self.assertEqual(processed[1]["derived"]["effective_budget_amount_eur"], "0.00")
         self.assertEqual(processed[2]["derived"]["effective_budget_amount_eur"], "-200.00")
         self.assertTrue(processed[3]["derived"]["excluded"])
+        self.assertEqual(processed[4]["derived"]["category"], "Tax")
+        self.assertEqual(processed[4]["derived"]["effective_budget_amount_eur"], "50.00")
+        queries = FinanceQueries({"rows": rows, "snapshot_id": "test", "rule_set_version": 1,
+                                  "fetched_at": "2026-11-25", "warnings": []}, [], date(2026, 11, 25))
         for start, end in [(None, None), ("2026-11", "2026-11")]:
             net = Decimal(finance_calc.budget_view(processed, start, end)["adjusted_totals"]["net"])
+            self.assertEqual(net, sum(Decimal(r["derived"]["effective_budget_amount_eur"])
+                                      for r in processed if not start or r["month"] == start))
             for output in (finance_calc.cashflow(processed, start, end), finance_calc.trends(processed, start, end)):
                 self.assertEqual(net, sum(Decimal(r["net"]) for r in output))
+            breakdown = finance_calc.cashflow(processed, start, end, "breakdown")
+            self.assertEqual(net, sum(Decimal(item["amount_eur"]) for r in breakdown for item in r["items"]))
             cats = finance_calc.cashflow(processed, start, end, "category")
             self.assertEqual(net, sum(Decimal(v) for r in cats for v in r["categories"].values()))
             for field in ("category", "merchant"):
                 self.assertEqual(net, sum(Decimal(r["total"]) for r in finance_calc.aggregates(processed, start, end, field)))
+            result, _ = queries.execute("get_financial_totals", {"start": start, "end": end} if start else {"period": "all"})
+            self.assertEqual(net, Decimal(result["totals"]["net_eur"]))
+
+    def test_inferred_transfers_and_contributions_do_not_prove_available_funding(self):
+        source = [
+            row(type="Transfer", amount_eur="-1800", description="Transfer to Sinking Fund", category="Transfers"),
+            row(type="Expense", amount_eur="-50", description="Sinking fund contribution", category="Tax"),
+            row(type="Transfer", amount_eur="50", description="Sinking fund release", category="Transfers"),
+            row(amount_eur="-200", event_type="covered_sinking_bill", fund_purpose="local_property_tax", date="2026-11-06"),
+        ]
+        result = derived(source)
+        self.assertTrue(result[0]["event_inferred"])
+        self.assertIn("sinking_contribution_requires_ledger_recognition", result[0]["derived"]["warnings"])
+        self.assertEqual([r["derived"]["effective_budget_amount_eur"] for r in result],
+                         ["0.00", "-50.00", "0.00", "-200.00"])
+        self.assertEqual(finance_calc.sinking_ledger(result)["current_recognised_balance"], "0.00")
+
+    def test_migration_preserves_verified_balance_and_keeps_purposes_separate(self):
+        source = [
+            row(type="Transfer", amount_eur="-120", account="MONZO", category="Tax",
+                event_type="sinking_contribution_outgoing", fund_purpose="local_property_tax"),
+            row(type="Transfer", amount_eur="-120", account="MONZO", description="Sinking balance migration to Revolut"),
+            row(type="Transfer", amount_eur="120", account="REVOLUT", description="Sinking fund migration from Monzo"),
+            row(amount_eur="-30", account="REVOLUT", event_type="covered_sinking_bill", fund_purpose="apartment_management_fee"),
+            row(amount_eur="-100", account="REVOLUT", event_type="covered_sinking_bill", fund_purpose="local_property_tax"),
+            row(amount_eur="-100", account="REVOLUT", event_type="covered_sinking_bill", fund_purpose="local_property_tax"),
+        ]
+        result = derived(source)
+        self.assertEqual([r["event_type"] for r in result[1:3]], ["sinking_balance_migration"] * 2)
+        self.assertEqual([r["derived"]["effective_budget_amount_eur"] for r in result],
+                         ["-120.00", "0.00", "0.00", "-30.00", "0.00", "-80.00"])
+
+    def test_source_bill_prevents_reuse_and_source_refund_is_preserved(self):
+        for inclusion in ("YES", "NO"):
+            with self.subTest(inclusion=inclusion):
+                source = [
+                    row(amount_eur="-120", category="Tax", event_type="sinking_contribution_outgoing",
+                        fund_purpose="local_property_tax"),
+                    row(amount_eur="-15", description="Local property tax", notes="Unfunded portion of sinking fund payment",
+                        category="Tax", include_provisional_totals=inclusion),
+                    row(amount_eur="-60", event_type="covered_sinking_bill", fund_purpose="local_property_tax"),
+                    row(amount_eur="25", type="Refund", description="Unused sinking fund refund", category="Tax"),
+                ]
+                result = derived(source)
+                self.assertEqual(result[1]["derived"]["effective_budget_amount_eur"], "-15.00" if inclusion == "YES" else "0.00")
+                self.assertEqual(result[2]["derived"]["effective_budget_amount_eur"], "-60.00")
+                self.assertEqual((result[3]["derived"]["type"], result[3]["derived"]["category"],
+                                  result[3]["derived"]["effective_budget_amount_eur"]), ("Refund", "Tax", "25.00"))
+
+    def test_applied_rules_report_only_effective_actions_and_keep_source_tax(self):
+        def rule(rule_id, action, value):
+            return {"rule_id": rule_id, "scope": "janus", "type": "accounting", "status": "active",
+                    "field": "*", "operator": "always", "action": action, "action_value": value, "priority": 100}
+
+        source_refund = row(amount_eur="100", type="Refund", category="Tax", description="Unused sinking fund refund")
+        rules = [rule("A", "reverse", "previously_recognised_expense"), rule("B", "set_category", "Other"),
+                 rule("C", "flag", "review")]
+        result = derived([source_refund], rules)[0]["derived"]
+        self.assertEqual([r["rule_id"] for r in result["applied_rules"]], ["C"])
+        self.assertEqual(result["rule_id"], "C")
+        self.assertEqual((result["category"], result["effective_budget_amount_eur"]), ("Tax", "100.00"))
+
+        source = [row(amount_eur="-100", type="Transfer", category="Tax",
+                      event_type="sinking_contribution_outgoing", fund_purpose="local_property_tax"),
+                  row(amount_eur="-150", event_type="covered_sinking_bill", fund_purpose="local_property_tax")]
+        allocation = rule("D", "allocate", "unfunded_portion_only")
+        result = derived(source, [allocation])
+        self.assertEqual(result[0]["derived"]["applied_rules"], [])
+        self.assertEqual(result[1]["derived"]["rule_id"], "D")
+        self.assertEqual(result[1]["derived"]["effective_budget_amount_eur"], "-50.00")
+
+    def test_failed_or_reverted_structured_contributions_cannot_fund_bills(self):
+        for status in ("Failed", "Reverted", "Confirmed duplicate"):
+            with self.subTest(status=status):
+                source = [row(amount_eur="-100", review_status=status, event_type="sinking_contribution_outgoing",
+                              fund_purpose="local_property_tax"),
+                          row(amount_eur="-200", event_type="covered_sinking_bill", fund_purpose="local_property_tax")]
+                result = derived(source)
+                self.assertTrue(result[0]["derived"]["excluded"])
+                self.assertEqual(result[1]["derived"]["effective_budget_amount_eur"], "-200.00")
 
     def test_duplicate_contribution_does_not_fund_bill_twice(self):
         contribution = row(transaction_id="a", amount_eur="-100", type="Transfer", event_type="sinking_contribution_outgoing", fund_purpose="local_property_tax")
@@ -260,6 +359,22 @@ class AcceptanceCaseTests(unittest.TestCase):
     def test_conflicting_ids_are_held_for_review(self):
         rows = derived([row(transaction_id="conflict", amount_eur="-10"), row(transaction_id="conflict", amount_eur="-20")])
         self.assertTrue(all(r["derived"]["excluded"] and r["derived"]["review"] for r in rows))
+
+    def test_rule_cannot_resolve_conflicting_contributions_or_fund_a_bill(self):
+        source = [
+            row(transaction_id="conflict", amount_eur="-100", merchant="First",
+                event_type="sinking_contribution_outgoing", fund_purpose="local_property_tax"),
+            row(transaction_id="conflict", amount_eur="-80", merchant="Second",
+                event_type="sinking_contribution_outgoing", fund_purpose="local_property_tax"),
+            row(amount_eur="-120", event_type="covered_sinking_bill", fund_purpose="local_property_tax"),
+        ]
+        rules = [{"rule_id": "RULE-EXCLUDE", "scope": "janus", "status": "active", "priority": 100,
+                  "field": "merchant", "operator": "equals", "value": "First", "action": "exclude",
+                  "action_value": "budget_cashflow"}]
+        result = derived(source, rules)
+        self.assertEqual([r["derived"]["exclusion_reason"] for r in result[:2]], ["conflicting_transaction_id"] * 2)
+        self.assertEqual(result[0]["derived"]["applied_rules"], [])
+        self.assertEqual(result[2]["derived"]["effective_budget_amount_eur"], "-120.00")
 
     def test_horizontal_snapshot_real_headers(self):
         header = ["Date", "SUPERSAVER", "BOI Goalsaver", "BOI Current Account", "Revolut", "Monzo", "Cash Totals", "Pension Mercer Workday", "Pension Efx New Ireland", "Pension SIE Zurich", "Pension Totals", "Dejiro", "Mortgage (Owed)", "Apartment Value"]

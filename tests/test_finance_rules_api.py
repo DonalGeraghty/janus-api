@@ -238,6 +238,44 @@ class FinanceRulesApiTests(unittest.TestCase):
         self.assertIn("unsupported action", rule["review_reason"])
         self.assertEqual(commit["rule_set_version"], 1)
 
+    def test_supported_reference_policies_are_stored_without_executing_row_actions(self):
+        import csv
+        import io
+
+        from core.finance.rule_csv import CSV_HEADERS
+
+        stream = io.StringIO()
+        writer = csv.DictWriter(stream, fieldnames=CSV_HEADERS)
+        writer.writeheader()
+        for rule_id, scope, kind, action, action_value in (
+            ("BUDGET-EXCLUDE", "janus", "accounting", "exclude", "budget_cashflow"),
+            ("EVIDENCE", "janus", "reporting", "require_evidence", "keep_source"),
+            ("PRESERVE", "chatgpt_workflow", "workflow", "no_automatic_reclassification", "source"),
+            ("REFERENCE-ONLY", "janus", "workflow", "flag", "review"),
+            ("REPORT-ONLY", "janus", "reporting", "classify", "Expense"),
+            ("REPORT-FLAG", "janus", "reporting", "flag", "review"),
+            ("UNKNOWN", "janus", "accounting", "apply_rules", "some_other_rule"),
+        ):
+            writer.writerow(dict(rule_id=rule_id, scope=scope, name=rule_id, type=kind, field="type",
+                                 operator="equals", value="Transfer", action=action, action_value=action_value,
+                                 priority=100, status="active"))
+        response = self.client.post("/api/finance/rules/import", headers=self.headers,
+                                    json={"csv": stream.getvalue(), "mode": "commit"})
+        self.assertEqual(response.status_code, 201, response.json)
+        rules = self.client.get("/api/finance/rules", headers=self.headers).json["rules"]
+        statuses = {rule["rule_id"]: rule["status"] for rule in rules}
+        self.assertEqual(statuses.pop("UNKNOWN"), "review")
+        self.assertEqual(set(statuses.values()), {"active"})
+
+        row = dict(transaction_id="test", date="2026-11-01", month="2026-11", type="Transfer",
+                   amount_eur="-20", include_provisional_totals="YES")
+        preview = self.client.post("/api/finance/rules/test", headers=self.headers, json={"rows": [row]})
+        self.assertEqual(preview.status_code, 200, preview.json)
+        result = preview.json["results"][0]
+        self.assertEqual([rule["rule_id"] for rule in result["matches"]], ["BUDGET-EXCLUDE", "REPORT-FLAG"])
+        self.assertEqual(result["derived"]["exclusion_reason"], "rule_exclusion")
+        self.assertTrue(result["derived"]["review"])
+
     def test_conflicting_active_rules_are_held_for_review_on_commit(self):
         conflicting = (
             "rule_id,scope,name,type,field,operator,value,action,action_value,priority,status,source_section,description\r\n"
