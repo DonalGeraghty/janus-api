@@ -28,7 +28,7 @@ class LocalDemoTests(unittest.TestCase):
         self.assertEqual(summary["summary"]["adjusted_totals"]["net"], "1354.50")
         worth = self.client.get("/api/finance/net-worth", headers=self.headers).json
         self.assertEqual(worth["net_worth"]["latest"]["net"], "232000.00")
-        for endpoint in ("transactions", "cashflow", "trends", "categories", "merchants", "rules", "sinking-funds", "budgets"):
+        for endpoint in ("transactions", "cashflow", "trends", "categories", "merchants", "rules", "sinking-funds"):
             with self.subTest(endpoint=endpoint):
                 self.assertEqual(self.client.get("/api/finance/" + endpoint, headers=self.headers).status_code, 200)
 
@@ -43,7 +43,7 @@ class LocalDemoTests(unittest.TestCase):
 
     def test_wrong_password_and_cloud_operations_are_rejected(self):
         self.assertEqual(self.client.post("/api/auth/login", json={"email": DEMO_EMAIL, "password": "wrong"}).status_code, 401)
-        for path in ("/api/finance/chat", "/api/nutrition/analyze", "/api/habits/draft"):
+        for path in ("/api/finance/chat", "/api/nutrition/analyze"):
             self.assertEqual(self.client.post(path, headers=self.headers, json={}).status_code, 403)
         for path in ("/api/finance/connection", "/api/user/ai-credentials/openai"):
             self.assertEqual(self.client.put(path, headers=self.headers, json={}).status_code, 403)

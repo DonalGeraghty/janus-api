@@ -479,53 +479,29 @@ class AISettingsApiTests(unittest.TestCase):
         self.assertEqual(response.get_json()["error"], "provider_unavailable")
         self.assertEqual(response.get_json()["provider"], "mistral")
 
-    def test_provider_billing_errors_are_distinct_for_both_ai_routes(self):
+    def test_meal_analysis_reports_provider_billing_errors(self):
         headers = self.register()
-        cases = [
-            (
+        with (
+            patch(
+                "routes.nutrition.selected_ai_credential",
+                return_value=(
+                    MISTRAL_SELECTION,
+                    {"ciphertext": "encrypted", "aad_version": 2},
+                    None,
+                ),
+            ),
+            patch("routes.nutrition.decrypt_api_key", return_value=MISTRAL_KEY),
+            patch("routes.nutrition.analyze_meal", side_effect=AIBillingError()),
+        ):
+            response = self.client.post(
                 "/api/nutrition/analyze",
-                {"message": "Two eggs"},
-                "routes.nutrition.analyze_meal",
-            ),
-            (
-                "/api/nutrition/recommend",
-                {
-                    "current_calories": 1200,
-                    "current_protein_g": 80,
-                    "target_calories": 2000,
-                    "target_protein_g": 140,
-                    "meals_remaining": 1,
-                    "preferences": "",
-                },
-                "routes.nutrition.recommend_meals",
-            ),
-        ]
-        for endpoint, payload, operation in cases:
-            with self.subTest(endpoint=endpoint):
-                with (
-                    patch(
-                        "routes.nutrition.selected_ai_credential",
-                        return_value=(
-                            MISTRAL_SELECTION,
-                            {"ciphertext": "encrypted", "aad_version": 2},
-                            None,
-                        ),
-                    ),
-                    patch("routes.nutrition.decrypt_api_key", return_value=MISTRAL_KEY),
-                    patch(operation, side_effect=AIBillingError()),
-                ):
-                    response = self.client.post(
-                        endpoint,
-                        headers=headers,
-                        json=payload,
-                    )
+                headers=headers,
+                json={"message": "Two eggs"},
+            )
 
-                self.assertEqual(response.status_code, 402)
-                self.assertEqual(
-                    response.get_json()["error"],
-                    "provider_billing_required",
-                )
-                self.assertEqual(response.get_json()["provider"], "mistral")
+        self.assertEqual(response.status_code, 402)
+        self.assertEqual(response.get_json()["error"], "provider_billing_required")
+        self.assertEqual(response.get_json()["provider"], "mistral")
 
     def test_provider_permission_error_is_not_reported_as_an_invalid_key(self):
         headers = self.register()

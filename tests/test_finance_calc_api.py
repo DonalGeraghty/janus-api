@@ -328,7 +328,7 @@ class FinanceReadApiTests(unittest.TestCase):
     def test_read_endpoints_require_auth_connection_and_sync(self):
         for path in ("/api/finance/transactions", "/api/finance/summary", "/api/finance/cashflow",
                      "/api/finance/categories", "/api/finance/merchants", "/api/finance/trends",
-                     "/api/finance/net-worth", "/api/finance/sinking-funds", "/api/finance/budgets"):
+                     "/api/finance/net-worth", "/api/finance/sinking-funds"):
             self.assertEqual(self.client.get(path).status_code, 401, path)
             self.assertEqual(self.client.get(path, headers=self.other).status_code, 403, path)
         fresh = self.register("fresh@example.com")
@@ -383,15 +383,13 @@ class FinanceReadApiTests(unittest.TestCase):
         self.assertEqual(body["meta"], summary["meta"])
         self.assertEqual(sum(Decimal(item["amount_eur"]) for item in body["cashflow"][0]["items"]), Decimal(summary["summary"]["adjusted_totals"]["net"]))
 
-    def test_net_worth_sinking_and_budgets_states(self):
+    def test_net_worth_and_sinking_fund_states(self):
         worth = self.client.get("/api/finance/net-worth", headers=self.headers).get_json()["net_worth"]
         self.assertTrue(worth["available"])
         self.assertEqual(worth["latest"]["assets"], "6100.00")
         self.assertEqual(worth["latest"]["net"], "-172900.00")
         sinking = self.client.get("/api/finance/sinking-funds", headers=self.headers).get_json()["sinking_funds"]
         self.assertTrue(sinking["provisional"])
-        budgets = self.client.get("/api/finance/budgets", headers=self.headers).get_json()["budgets"]
-        self.assertFalse(budgets["available"])
 
     def test_rules_apply_to_summary_with_reason_per_row(self):
         rule = {"rule_id": "A05", "scope": "janus", "name": "Transfers", "type": "accounting",

@@ -92,10 +92,6 @@ def validate_provider_api_key(provider, api_key, email=None):
     )
 
 
-def draft_habits(message, context, email, api_key, provider='openai', model=None):
-    return _call_provider(provider, 'draft_habits', message, context, email, api_key, _validated_model(provider, model))
-
-
 def analyze_meal(message, email, api_key, provider="openai", model=None):
     if not is_supported_provider(provider):
         raise ValueError("invalid_provider")
@@ -108,26 +104,6 @@ def analyze_meal(message, email, api_key, provider="openai", model=None):
         api_key,
         model,
     )
-
-
-def recommend_meals(context, email, api_key, provider="openai", model=None):
-    if not is_supported_provider(provider):
-        raise ValueError("invalid_provider")
-    model = _validated_model(provider, model)
-    return _call_provider(
-        provider,
-        "recommend_meals",
-        context,
-        email,
-        api_key,
-        model,
-    )
-
-
-def finance_budget(system, messages, email, api_key, provider="openai", model=None):
-    """Budget JSON can contain three approaches and evidence for many categories."""
-    return _call_provider(provider, "finance_budget", system, messages, email, api_key,
-                          _validated_model(provider, model))
 
 
 def finance_agent_turn(system, messages, tools, email, api_key, provider='openai', model=None, tools_enabled=True, timeout=20):

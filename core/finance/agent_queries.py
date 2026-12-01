@@ -39,7 +39,7 @@ class Compare(Scope):
 
 class Status(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
-    topic: Literal['net_worth', 'sinking_funds', 'verified_budget', 'rules']
+    topic: Literal['net_worth', 'sinking_funds', 'rules']
 
 
 TOOLS = {
@@ -48,7 +48,7 @@ TOOLS = {
     'get_monthly_cashflow': (Breakdown, 'Get monthly income, spending, refunds and net for a period, with pagination. Set period last_12 for a year of trends.'),
     'find_transactions': (Transactions, 'Find a small page of matching transactions, newest first. Use only when individual examples or detail are needed; totals and counts must come from get_financial_totals, never from summing this sample. Search matches merchant, description or ID. Transfers may be requested explicitly.'),
     'compare_spending': (Compare, 'Compare exact totals in two month ranges with identical category/merchant filters. The first range uses period or start/end; the second uses compare_start/compare_end. Janus computes the changes.'),
-    'get_financial_status': (Status, 'Read net worth, sinking fund status, verified-budget availability or active financial rules, only if relevant to the question. AI-generated Budget-tab plans are session-only and unavailable here.'),
+    'get_financial_status': (Status, 'Read net worth, sinking fund status or active financial rules, only if relevant to the question.'),
 }
 
 
@@ -102,7 +102,7 @@ class FinanceQueries:
                 arguments = json.loads(arguments)
             args = TOOLS[name][0].model_validate(arguments)
             if isinstance(args, Status):
-                return self.status(args.topic), {'label': {'net_worth': 'Net worth', 'sinking_funds': 'Sinking funds', 'verified_budget': 'Verified budget data', 'rules': 'Financial rules'}[args.topic]}
+                return self.status(args.topic), {'label': {'net_worth': 'Net worth', 'sinking_funds': 'Sinking funds', 'rules': 'Financial rules'}[args.topic]}
             # Explicit dates are natural to supply without also passing period=null.
             preset = args.period if 'period' in args.model_fields_set or not (args.start or args.end) else None
             start, end = calc.resolve_period(preset, args.start, args.end, today=self.today)
@@ -168,8 +168,6 @@ class FinanceQueries:
 
     def status(self, topic):
         base = {'currency': 'EUR', 'provisional': self.provisional}
-        if topic == 'verified_budget':
-            return {**base, 'available': False, 'reason': 'No verified ledger budget is configured. Budget-tab AI plans remain in the browser session and are not available to Ask.'}
         if topic == 'rules':
             return {**base, 'rules': [{k: r.get(k) for k in ('rule_id', 'name', 'field', 'operator', 'value', 'action', 'priority')} for r in self.rules[:20]],
                     'total_rules': len(self.rules), 'truncated': len(self.rules) > 20}

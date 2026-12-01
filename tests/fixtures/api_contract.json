@@ -31,24 +31,6 @@
       ]
     },
     {
-      "path": "/api/finance/budget/context",
-      "methods": [
-        "GET"
-      ]
-    },
-    {
-      "path": "/api/finance/budget/plan",
-      "methods": [
-        "POST"
-      ]
-    },
-    {
-      "path": "/api/finance/budgets",
-      "methods": [
-        "GET"
-      ]
-    },
-    {
       "path": "/api/finance/cashflow",
       "methods": [
         "GET"
@@ -236,12 +218,6 @@
       ]
     },
     {
-      "path": "/api/habits/draft",
-      "methods": [
-        "POST"
-      ]
-    },
-    {
       "path": "/api/habits/settings",
       "methods": [
         "PUT"
@@ -281,12 +257,6 @@
       "path": "/api/nutrition/entries/<entry_id>",
       "methods": [
         "PUT"
-      ]
-    },
-    {
-      "path": "/api/nutrition/recommend",
-      "methods": [
-        "POST"
       ]
     },
     {
@@ -385,8 +355,6 @@
       "delete_nutrition_entry": "DELETE /api/nutrition/entries/{entry_id}",
       "delete_openai_key": "DELETE /api/user/openai-key",
       "delete_push_subscription": "DELETE /api/user/push-subscriptions",
-      "draft_habits": "POST /api/habits/draft",
-      "finance_budgets": "GET /api/finance/budgets",
       "finance_cashflow": "GET /api/finance/cashflow?period=&by=month|category",
       "finance_categories": "GET /api/finance/categories?period=",
       "finance_chat": "POST /api/finance/chat {message, history}",
@@ -415,15 +383,12 @@
       "health": "GET /health",
       "list_nutrition_entries": "GET /api/nutrition/entries",
       "login": "POST /api/auth/login",
-      "recommend_meals": "POST /api/nutrition/recommend",
       "register": "POST /api/auth/register",
       "set_ai_credential": "PUT /api/user/ai-credentials/{provider}",
       "set_ai_settings": "PUT /api/user/ai-settings",
       "set_openai_key": "PUT /api/user/openai-key",
       "set_push_settings": "PUT /api/user/push-settings",
-      "update_nutrition_entry": "PUT /api/nutrition/entries/{entry_id}",
-      "finance_budget_context": "GET /api/finance/budget/context",
-      "finance_budget_plan": "POST /api/finance/budget/plan {}"
+      "update_nutrition_entry": "PUT /api/nutrition/entries/{entry_id}"
     },
     "service": "Janus API"
   }

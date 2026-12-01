@@ -124,9 +124,7 @@ def demo_application(today=None):
         def demo_boundaries():
             if request.method == "OPTIONS":
                 return None
-            cloud_paths = ("/api/finance/chat", "/api/nutrition/analyze",
-                           "/api/nutrition/recommend", "/api/habits/draft",
-                           "/api/internal/push/")
+            cloud_paths = ("/api/finance/chat", "/api/nutrition/analyze", "/api/internal/push/")
             credentials = ("/api/user/ai-credentials", "/api/user/openai-key",
                            "/api/user/push-subscriptions")
             if (request.path.startswith(cloud_paths)

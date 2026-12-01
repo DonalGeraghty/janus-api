@@ -4,7 +4,6 @@ from unittest.mock import patch
 
 from app import app
 from core.habit_service import habit_stats, is_due
-from services.ai_errors import AIBillingError
 from services.firebase import db_state
 from services.firebase.habits import HabitError, _guard, _operate
 from services.firebase.account_state import ACCOUNT_DELETION_FIELD
@@ -43,7 +42,7 @@ class HabitApiTests(unittest.TestCase):
         for method, path in [('get', '/api/habits'), ('post', '/api/habits'), ('put', '/api/habits/x'),
                              ('delete', '/api/habits/x'), ('put', '/api/habits/x/checkins/2026-10-09'),
                              ('get', '/api/habit-checkins'), ('post', '/api/habit-groups'),
-                             ('put', '/api/habit-categories/x'), ('put', '/api/habits/settings'), ('post', '/api/habits/draft')]:
+                             ('put', '/api/habit-categories/x'), ('put', '/api/habits/settings')]:
             self.assertEqual(getattr(self.client, method)(path).status_code, 401)
 
     def test_crud_ownership_and_label_cleanup(self):
@@ -118,21 +117,6 @@ class HabitApiTests(unittest.TestCase):
         result = self.client.get('/api/habits', headers=self.headers).get_json()['habits'][1]
         self.assertFalse(result['archived'])
         self.assertFalse(result['schedule_history'][-1]['archived'])
-
-    def test_ai_drafts_use_account_context_without_saving(self):
-        self.create()
-        with patch('routes.habits.selected_ai_credential', return_value=({'provider': 'openai', 'model': 'gpt-5.6-sol'}, None, None)):
-            self.assertEqual(self.client.post('/api/habits/draft', headers=self.headers, json={'message': 'Help me read'}).status_code, 409)
-        draft = {'summary': 'A simple evening routine.', 'habits': [{'name': 'Stretch', 'description': 'Stretch briefly before bed.', 'icon': 'leaf', 'colour': '#a5c9ad', 'days': [0, 2, 4], 'category': 'Health', 'group': 'Evening'}]}
-        with patch('routes.habits.selected_ai_credential', return_value=({'provider': 'mistral', 'model': 'mistral-small-2603'}, {'ciphertext': 'encrypted', 'aad_version': 2}, None)), patch('routes.habits.decrypt_api_key', return_value='key'), patch('routes.habits.draft_habits', return_value=draft) as generate:
-            result = self.client.post('/api/habits/draft', headers=self.headers, json={'message': 'Build an evening routine'})
-        self.assertEqual(result.status_code, 200, result.get_json())
-        self.assertEqual(generate.call_args.args[1]['habits'][0]['name'], 'Read')
-        self.assertEqual(generate.call_args.args[-2:], ('mistral', 'mistral-small-2603'))
-        self.assertEqual(len(self.client.get('/api/habits', headers=self.headers).get_json()['habits']), 1)
-        with patch('routes.habits.selected_ai_credential', return_value=({'provider': 'openai', 'model': 'gpt-5.6-sol'}, {'ciphertext': 'encrypted'}, None)), patch('routes.habits.decrypt_api_key', return_value='key'), patch('routes.habits.draft_habits', side_effect=AIBillingError('credit')):
-            result = self.client.post('/api/habits/draft', headers=self.headers, json={'message': 'Read'})
-        self.assertEqual(result.status_code, 402)
 
     def test_account_deletion_cleans_habits_and_rejects_old_token(self):
         habit = self.create()
