@@ -72,6 +72,7 @@ Snapshots and sync statuses are bound to the account generation, workbook, conne
 | `POST` | `/api/finance/chat` | `{message, history?}` read-only finance agent with scoped native tool calls; exact server-computed totals and source metadata; no write tools; prompt/answer not persisted |
 | `GET` | `/api/finance/rules?include_deleted=&scope=&status=` | List rules and the current `rule_set_version` |
 | `POST` | `/api/finance/rules` | Create one validated rule (201) |
+| `DELETE` | `/api/finance/rules?rule_set_version=` | Soft delete every current rule in one transaction. Requires the current version and returns 409 if the rule set has changed. The previous version can be restored from History. |
 | `PUT` | `/api/finance/rules/{rule_id}` | Version-checked update (`revision` required; 409 on mismatch) |
 | `DELETE` | `/api/finance/rules/{rule_id}?revision=` | Soft delete (kept in history, hidden from default listing) |
 | `POST` | `/api/finance/rules/import` | `{ "csv": "...", "mode": "preview" \| "commit" }`; preview validates and lists create/update/unchanged, held and conflicting rows; commit applies atomically in one transaction and bumps the rule-set version once. Missing rows are never implicitly replaced |

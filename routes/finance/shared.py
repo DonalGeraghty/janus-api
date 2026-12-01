@@ -24,7 +24,7 @@ def require_finance_account():
         return None
     if not has_finance_connection(identity["email"], identity["account_id"]):
         return jsonify(status="error", error="finance_not_connected",
-                       message="Connect your own Google Sheets workbook first (Account, Finance connection)."), 403
+                       message="Connect your Google Sheets workbook first."), 403
     return None
 
 
@@ -57,8 +57,17 @@ def connection_error(error):
     return jsonify(status="error", error=str(error)), error.status
 
 
+def json_object():
+    body = request.get_json(silent=True)
+    if body is None:
+        return {}
+    if not isinstance(body, dict):
+        raise FinanceError("Supply a JSON object.", 400)
+    return body
+
+
 def payload(model, partial=False):
-    return model.model_validate(request.get_json(silent=True) or {}).model_dump(mode="json", exclude_unset=partial)
+    return model.model_validate(json_object()).model_dump(mode="json", exclude_unset=partial)
 
 
 def actor(identity):

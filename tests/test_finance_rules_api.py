@@ -64,7 +64,7 @@ class FinanceRulesApiTests(unittest.TestCase):
         return result.get_json()
 
     def test_all_routes_require_authentication_and_a_connection(self):
-        routes = [("get", "/api/finance/rules"), ("post", "/api/finance/rules"),
+        routes = [("get", "/api/finance/rules"), ("post", "/api/finance/rules"), ("delete", "/api/finance/rules"),
                   ("put", "/api/finance/rules/T01"), ("delete", "/api/finance/rules/T01"),
                   ("post", "/api/finance/rules/import"), ("get", "/api/finance/rules/export"),
                   ("post", "/api/finance/rules/test"), ("get", "/api/finance/rules/history"),
@@ -146,7 +146,42 @@ class FinanceRulesApiTests(unittest.TestCase):
         self.assertEqual(self.client.put("/api/finance/rules/T01", headers=self.headers, json={"revision": 3, "name": "X"}).status_code, 404)
         self.assertEqual(self.client.delete("/api/finance/rules/MISSING", headers=self.headers).status_code, 404)
 
+    def test_delete_all_rules_requires_current_version_and_keeps_history(self):
+        self.create()
+        self.create(rule_id="T02", status="disabled")
+        self.create(rule_id="T03", status="review", scope="chatgpt_workflow")
+        self.connect(self.other)
+        self.assertEqual(self.client.post("/api/finance/rules", headers=self.other, json=RULE).status_code, 201)
+
+        endpoint = "/api/finance/rules"
+        for path in (endpoint, endpoint + "?rule_set_version=-1", endpoint + "?rule_set_version=no"):
+            self.assertEqual(self.client.delete(path, headers=self.headers).status_code, 400)
+        stale = self.client.delete(endpoint + "?rule_set_version=2", headers=self.headers)
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(stale.get_json()["error"], "rule_set_changed")
+
+        deleted = self.client.delete(endpoint + "?rule_set_version=3", headers=self.headers)
+        self.assertEqual(deleted.status_code, 200, deleted.get_json())
+        self.assertEqual(deleted.get_json(), {"status": "success", "deleted_count": 3, "rule_set_version": 4})
+        self.assertEqual(self.client.get(endpoint, headers=self.headers).get_json()["rules"], [])
+        self.assertEqual(len(self.client.get(endpoint, headers=self.other).get_json()["rules"]), 1)
+
+        history = self.client.get(endpoint + "/history", headers=self.headers).get_json()["history"]
+        self.assertEqual([entry["version"] for entry in history], [4, 3, 2, 1])
+        self.assertEqual(history[0]["changed_rule_ids"], ["T01", "T02", "T03"])
+        self.assertEqual(self.client.delete(endpoint + "?rule_set_version=4", headers=self.headers).get_json(),
+                         {"status": "success", "deleted_count": 0, "rule_set_version": 4})
+
+        restored = self.client.post(endpoint + "/restore/3", headers=self.headers)
+        self.assertEqual(restored.status_code, 200, restored.get_json())
+        rules = self.client.get(endpoint, headers=self.headers).get_json()["rules"]
+        self.assertEqual([(rule["status"], rule["revision"]) for rule in rules],
+                         [("active", 3), ("disabled", 3), ("review", 3)])
+
     def test_rule_payload_validation(self):
+        for path in ("/api/finance/rules", "/api/finance/rules/import", "/api/finance/rules/test"):
+            result = self.client.post(path, headers=self.headers, json=["not an object"])
+            self.assertEqual(result.status_code, 400, path)
         for bad in [{**RULE, "action": "eval"}, {**RULE, "operator": "regex"},
                     {**RULE, "priority": 10**9}, {**RULE, "rule_id": "bad id!"},
                     {**RULE, "extra": 1}, {**RULE, "status": "deleted"},
