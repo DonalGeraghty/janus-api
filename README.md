@@ -1,12 +1,24 @@
 # Janus API
 
-Janus API is the shared backend for three sibling frontends — [Aether](https://github.com/DonalGeraghty/aether) (habits), [Minerva](https://github.com/DonalGeraghty/minerva) (personal finance), and [Nyx](https://github.com/DonalGeraghty/nyx) (nutrition). It provides authentication, encrypted per-user AI credentials, selectable AI models, habit tracking, meal analysis, finance rules and read-only Sheets access, and account-owned storage.
+Janus API powers Habits, Nutrition, and Finance in the unified [Nyx](https://github.com/DonalGeraghty/nyx) frontend. It provides authentication, encrypted per-user AI credentials, habit tracking, meal analysis, finance rules, read-only Google Sheets access, and account-owned storage. The standalone Aether and Minerva frontends use the same API during the rollout.
+
+The existing production API supports unified Nyx. The frontend rollout uses the same account IDs, provider settings, saved records, and approved workbook connections. Users moving from a different frontend origin may need to sign in again because browsers keep each origin's session separately.
 
 Read-only ledger sync: `POST /api/finance/sync` reads the account's workbook (`combined data` A:Q) with an automatically refreshed service-account token (or an existing legacy token), mapping columns by header name. Sheets native values are parsed explicitly (1900-system serial dates, native numerics); money is handled as `Decimal` and serialized as decimal strings with `currency: EUR`, timezone `Europe/Dublin`; unknown values stay null, never zero. Snapshots are derived, in-memory and per-account: one sync lock per account, atomic swap on success, and a failed or rejected sync retains the last good snapshot with `stale: true` (a 401/403 from Google maps to 409 `sheets_reconnect_required`). After a restart the status endpoint reports `sync_required` rather than empty data. The snapshot cache is never shared across instances or treated as durable; a private Cloud Storage snapshot is the follow-up if multi-instance stability is required. Janus never writes to the workbook.
 
-Read API: every endpoint reads one pinned snapshot (meta carries `snapshot_id` + `rule_set_version`; no mixed versions) and requires a prior successful sync (`409 sync_required` otherwise). Periods are whole calendar months in Europe/Dublin (`this_month` default, `last_month`, `last_3/6/12` including current, `ytd`, `all`, or custom `start`/`end`); missing months are reported as gaps, never zeros. Budget math sums signed Amount EUR for Income/Expense/Refund with inclusion YES, applies active rules deterministically (priority desc, rule_id asc; first match per independent effect wins) with per-row reasons, excludes transfers/savings/Food Pot from budget cash flow, reports investment principal separately, never subtracts Fee EUR twice, counts receipt groups once, and enforces duplicate/failed/reverted exclusions in code regardless of rules. The sinking fund keeps a stateful recognised-balance ledger across all history; unknown opening recognition blocks unsupported exclusions and is flagged provisional. Money is Decimal, serialized as decimal strings in EUR.
+Read API: every endpoint reads one pinned snapshot (meta carries `snapshot_id` + `rule_set_version`; no mixed versions) and requires a prior successful sync (`409 sync_required` otherwise). Periods are whole calendar months in Europe/Dublin (`this_month` default, `last_month`, `last_3/6/12` including current, `ytd`, `all`, or custom `start`/`end`); missing months are reported as gaps, never zeros. Cash-flow calculations sum signed Amount EUR for Income/Expense/Refund with inclusion YES, apply active rules deterministically (priority desc, rule_id asc; first match per independent effect wins) with per-row reasons, exclude transfers/savings/Food Pot from cash flow, report investment principal separately, never subtract Fee EUR twice, count receipt groups once, and enforce duplicate/failed/reverted exclusions in code regardless of rules. The sinking fund keeps a stateful recognised-balance ledger across all history; unknown opening recognition blocks unsupported exclusions and is flagged provisional. Money is Decimal, serialized as decimal strings in EUR.
 
-Finance agent: `POST /api/finance/chat` requires a synced snapshot and the account's selected, KMS-stored AI credential. Minerva starts with a small overview, then chooses native OpenAI/Anthropic/Mistral tools for exact scoped totals, spending breakdowns, monthly cashflow, period comparisons, small transaction pages and financial status. Janus validates every argument, scopes every read to the authenticated account and performs all arithmetic. Results label periods, filters, refunds, missing months and pagination. Responses carry the sources checked, snapshot/current-rule metadata, coverage, stale flag and a privacy note; they are `no-store` and financial payloads are never logged. Every provider round and final answer rechecks that the pinned evidence has not changed.
+Finance agent: `POST /api/finance/chat` requires a synced snapshot and the account's selected, KMS-stored AI credential. The agent starts with a small overview, then chooses native OpenAI/Anthropic/Mistral tools for exact scoped totals, spending breakdowns, monthly cashflow, period comparisons, small transaction pages and financial status. Janus validates every argument, scopes every read to the authenticated account and performs all arithmetic. Results label periods, filters, refunds, missing months and pagination. Responses carry the sources checked, snapshot/current-rule metadata, coverage, stale flag and a privacy note; they are `no-store` and financial payloads are never logged. Every provider round and final answer rechecks that the pinned evidence has not changed.
+
+## Retired planning endpoints
+
+| Retired feature | Former requests | HTTP response |
+| --- | --- | --- |
+| Budget planner | `GET /api/finance/budget/context`, `POST /api/finance/budget/plan`, `GET /api/finance/budgets` | `404 Not Found` |
+| Habit Assistant drafting | `POST /api/habits/draft` | `405 Method Not Allowed` |
+| Meal recommendations | `POST /api/nutrition/recommend` | `404 Not Found` |
+
+Habit tracking, meal analysis, nutrition logging, finance reporting, and finance Ask continue through their existing endpoints.
 
 ## Retired flashcard functionality
 
@@ -14,9 +26,7 @@ Minerva now uses its finance dashboard and Account pages. The former flashcard C
 
 Existing stored flashcards and review history are not migrated or erased by this release. Shared legacy-account cleanup removes historical collections and retired integration credentials during explicit account deletion, with account-generation and deletion-token checks. Habit, nutrition and finance routes, shared authentication, and AI credential/model settings remain active.
 
-Deploy the updated Minerva frontend before retiring the backend endpoints if older browser clients still need the study interface.
-
-## Finance rules (Minerva finance migration)
+## Finance rules
 
 Finance access requires an account-owned connection. New connections use a dedicated Sheets service account and an administrator-approved workbook binding for the exact Janus account generation. The shared reader's Google access does not authorize other Janus users to connect to a workbook. Existing KMS-encrypted token connections keep working until a successful migration replaces their token document with metadata only. Google Sheets remains authoritative; Janus only reads it. All finance responses are `Cache-Control: no-store`.
 
@@ -89,7 +99,7 @@ Storage lives under `users/{email}` in Firestore: `finance_rules/{rule_id}`, `fi
 - Persist each user's selected provider and model
 - Analyze meal descriptions with structured responses from the selected model (Nyx)
 - Create, list, update, and delete user-owned nutrition entries (Nyx)
-- Manage Aether habits, categories, groups, schedules, timezone settings, dated check-ins, and streak statistics
+- Manage habits, categories, groups, schedules, timezone settings, dated check-ins, and streak statistics
 - Store opt-in Web Push settings/subscriptions and dispatch local-time reminders
 - Delete credentials, nutrition data, workout history, and flashcards when an account is removed
 - Delete habit definitions and check-ins as part of guarded account deletion
@@ -98,7 +108,7 @@ Storage lives under `users/{email}` in Firestore: `finance_rules/{rule_id}`, `fi
 ## Architecture
 
 ```text
-Aether, Minerva, or Nyx (React/Vite frontends)
+Nyx (React/Vite frontend)
   └─ Janus API (Flask)
        ├─ Firestore
        │    ├─ users/{email}                          (shared account settings)
@@ -118,7 +128,7 @@ Aether, Minerva, or Nyx (React/Vite frontends)
        └─ Anthropic Messages API
 ```
 
-See [Overall architecture](#overall-architecture) below for how this fits together with the three frontends and Google Cloud.
+See [Overall architecture](#overall-architecture) for the frontend rollout and Google Cloud deployment.
 
 ## Tech stack
 
@@ -133,37 +143,34 @@ See [Overall architecture](#overall-architecture) below for how this fits togeth
 
 ## Local development
 
-### Run Janus and Minerva together with a demo user
+### Run the unified Nyx demo
 
-With this repository at `C:\GitHub\janus-api` and Minerva at
-`C:\GitHub\minerva`, run in PowerShell:
+Install the Janus Python dependencies and run `npm ci` in the Nyx checkout.
+Start Janus in one terminal and Nyx in another:
 
 ```powershell
-cd C:\GitHub\janus-api
-.\.venv\Scripts\python.exe start_local_demo.py
+# In janus-api
+python run_demo.py
+
+# In nyx
+npm run dev:demo
 ```
 
-Open http://127.0.0.1:5173 and click **Use demo account**, or sign in with
-`demo@minerva.local` / `minerva-demo`. Janus runs at http://127.0.0.1:5000.
-Press Ctrl+C in the launcher terminal to stop both apps. Ports 5000 and 5173
-must be free. Logs are under the ignored `.local-demo` directory.
-For a different Minerva checkout, pass `--minerva C:\path\to\minerva`.
+Open [Nyx on port 5173](http://127.0.0.1:5173) and select **Open local Janus demo**.
+Janus runs on loopback port 5000. Stop each process with Ctrl+C.
 
 The dedicated `run_demo.py` development harness substitutes in-memory storage
 and synthetic Sheets responses, while using the normal password/JWT login,
-ledger parser, sync, accounting, rules and finance routes. It supplies six months
-of invented transactions and horizontal wealth snapshots relative to today's
-Europe/Dublin date. Data and edits reset on restart; tokens expire on restart.
+habit and nutrition routes, ledger parser, sync, accounting, and finance rules.
+It supplies six months of invented transactions and horizontal wealth snapshots
+relative to today's Europe/Dublin date. Data and edits reset on restart, and
+tokens expire on restart.
 Responses identify the source as `local_demo`. No Firestore, Sheets, KMS or AI
 credentials are needed or used. AI requests and external connection changes are
 disabled. Sinking recognition remains provisional.
-This preview does not verify the accounting corrections described in the handoff.
 Production still uses `app:app`; the demo is bound to loopback only.
 
-For a fresh checkout, create `.venv`, install `requirements.txt`, and run `npm ci`
-in Minerva first. Use the Python and Node versions specified by the repositories.
-Alternatively, start `.\.venv\Scripts\python.exe run_demo.py` here and
-`npm run dev:demo` in Minerva in separate terminals.
+For the standalone Minerva demo, run `python start_local_demo.py` with a sibling Minerva checkout or pass `--minerva` with its path.
 
 ### Requirements
 
@@ -371,13 +378,13 @@ Protected data is scoped through the authenticated email. The API currently allo
 
 ## Tests
 
-Aether's 282 allowed habit icons are defined in `core/habit_icons.json`, generated alongside the frontend's searchable icon catalog. Janus uses this catalog to validate habit creation and updates. To update both catalogs, run `node scripts/generate-habit-icons.mjs ../janus-api/core/habit_icons.json` from the Aether repository. Existing icon IDs remain valid.
+The 282 allowed habit icons are defined in `core/habit_icons.json`, generated alongside the frontend's searchable icon catalog. Janus uses this catalog to validate habit creation and updates. To update both catalogs, run `node scripts/generate-habit-icons.mjs ../janus-api/core/habit_icons.json` from the unified Nyx checkout. Existing icon IDs remain valid.
 
 Aether state is stored in `users/{email}/aether/state`; dated check-ins are separate `users/{email}/habit_checkins/{habit_id}_{date}` documents. State is bounded to 100 habits, 50 categories and 50 groups, with a byte-size guard below Firestore's document limit. Every read/write transaction checks the account generation and deletion marker. Cleanup is batched and retryable. The local in-memory fallback follows the same rules; configured Firestore failures fail closed.
 
 Habit input uses `name`, optional `description`, allowlisted `icon`, `colour` as `#RRGGBB`, unique `days` integers (0=Monday through 6=Sunday), nullable `category_id` and `group_id`, and a `start_date` from today through the next ten years. Updates accept these editable fields except start date, plus `archived` and `order`. Schedule/archive revisions are server-owned and take effect tomorrow or on a future start date. Check-ins require a strict boolean `completed` and optional `note` of at most 1000 characters. Future and pre-start check-ins are rejected, and an unscheduled day cannot be completed.
 
-The old `/api/workouts` and `/api/workouts/*` routes are retired and return 404. Historical workout documents remain stored and are still purged by guarded account deletion. Coordinate this deployment with the habit-based Aether frontend; older workout clients are no longer supported.
+The old `/api/workouts` and `/api/workouts/*` routes are retired and return 404. Guarded account deletion still purges historical workout documents.
 
 Streaks count consecutive scheduled completions, skip unscheduled dates, and treat an unfinished today as pending. The last-30-day rate includes elapsed scheduled dates and a completed today. Bootstrap statistics read the account's full check-in history for exact lifetime streaks; calendar range requests query only the requested dates.
 
@@ -445,7 +452,7 @@ Code is separated by responsibility: `routes` handles HTTP, `core` contains busi
 app.py                              Application factory and entry point
 routes/
   auth.py, ai_settings.py            Shared login and AI account settings
-  habits.py, nutrition.py, push.py   Aether, Nyx and reminders
+  habits.py, nutrition.py, push.py   Habits, nutrition and reminders
   health.py                         Health check and API index
   finance/
     __init__.py                     Registers the finance blueprint
@@ -492,32 +499,28 @@ For a finance change, start with its endpoint under `routes/finance`, follow the
 
 ## Related projects
 
-- [Aether](https://github.com/DonalGeraghty/aether) — React frontend for habit tracking and AI-assisted habit creation
-- [Minerva](https://github.com/DonalGeraghty/minerva) — React frontend for the personal finance dashboard
-- [Nyx](https://github.com/DonalGeraghty/nyx) — React frontend for nutrition tracking
+- [Nyx](https://github.com/DonalGeraghty/nyx) — unified React frontend and rollout instructions
+- [Aether](https://github.com/DonalGeraghty/aether) — standalone habits frontend
+- [Minerva](https://github.com/DonalGeraghty/minerva) — standalone finance frontend
 
 ## Overall architecture
 
-Janus API is the shared backend behind three independently deployed React/Vite frontends — Aether, Minerva, and Nyx. All four services run as separate Cloud Run services in the same Google Cloud project (`donal-geraghty-home`, region `europe-west1`).
+Nyx and Janus run as separate Cloud Run services in the same Google Cloud project (`donal-geraghty-home`, region `europe-west1`).
 
 ```text
-Aether (React/Vite, Cloud Run)   ─┐
-Minerva (React/Vite, Cloud Run)  ─┼─▶ Janus API (Flask, Cloud Run) ─┬─▶ Firestore
-Nyx (React/Vite, Cloud Run)      ─┘                                 │     (users, credentials, nutrition,
-                                                                     │      workouts, flashcards)
-                                                                     ├─▶ Cloud KMS
-                                                                     │     (encrypts each user's provider key)
-                                                                     ├─▶ OpenAI / Mistral AI / Anthropic
-                                                                     │     (called with the user's own key)
-                                                                     └─▶ Cloud Scheduler
-                                                                           (POST /api/internal/push/reminders,
-                                                                            every 5 minutes)
+Nyx (React/Vite, Cloud Run)
+  └─ Janus API (Flask, Cloud Run)
+       ├─ Firestore (accounts, credentials, habits, nutrition, and finance rules)
+       ├─ Cloud KMS (provider-key encryption)
+       ├─ Google Sheets (read-only finance ledger)
+       └─ OpenAI / Mistral AI / Anthropic (using each account's selected key)
+
+Cloud Scheduler calls Janus for Web Push reminders.
 ```
 
-- Each frontend is a static Vite build served by nginx in its own container (Node build stage, then `nginx:alpine`, port `8080`, with a `/health` endpoint), deployed from its own Artifact Registry repository (`aether`, `minerva`, `nyx`) by its own `deploy-gcp.yml` GitHub Actions workflow. Those workflows build, push, then `gcloud run deploy`, preferring Workload Identity Federation with a `GCP_SA_KEY` secret as a fallback.
+- Nyx serves its static Vite build with nginx and connects to Janus through the `VITE_JANUS_API_URL` build-time variable. The Nyx repository owns the frontend deploy and legacy redirect configuration.
 - Janus API deploys differently: `.github/workflows/deploy.yml` runs `gcloud run deploy --source .`, which lets Cloud Build produce the container directly from source, so there is no separate Artifact Registry push step and no Workload Identity Federation — authentication uses only the static `GCP_SA_KEY` secret.
-- Every frontend points at this service via a `VITE_JANUS_API_URL` build-time variable (defaulting to the deployed Janus API URL). Because all three frontends talk to the same Janus API deployment and Firestore project, a single account's credentials, selected AI provider/model, and login session are shared across Aether, Minerva, and Nyx.
-- Each frontend calls its own product endpoints (Aether → `/api/habits/*` and habit label/check-in endpoints, Nyx → `/api/nutrition/*`, Minerva → `/api/finance/*`) plus shared authentication and AI-credential endpoints. Workout and retired integration records are retained only for guarded account-deletion cleanup.
+- Nyx calls the habit and check-in endpoints, `/api/nutrition/*`, and `/api/finance/*` under one Janus session. Workout and retired integration records are retained for guarded account-deletion cleanup.
 - Two pieces of infrastructure still carry pre-rename names from when this service only served Nyx: the KMS keyring `janus-gate` (kept because existing encrypted credentials are bound to its resource name) and the Cloud Scheduler job `nyx-push-reminders` (renaming it has no functional benefit, since it now dispatches reminders for every app's users).
 
 ## Finance code organization
