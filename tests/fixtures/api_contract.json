@@ -302,6 +302,14 @@
       ]
     },
     {
+      "path": "/api/user/external-llm-nutrition-token",
+      "methods": [
+        "DELETE",
+        "GET",
+        "POST"
+      ]
+    },
+    {
       "path": "/api/user/openai-key",
       "methods": [
         "DELETE"
@@ -341,6 +349,24 @@
       "path": "/api/user/push-subscriptions",
       "methods": [
         "POST"
+      ]
+    },
+    {
+      "path": "/api/v1/external-llm/nutrition/daily",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/v1/external-llm/nutrition/history",
+      "methods": [
+        "GET"
+      ]
+    },
+    {
+      "path": "/api/v1/external-llm/nutrition/today",
+      "methods": [
+        "GET"
       ]
     },
     {
