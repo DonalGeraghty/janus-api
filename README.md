@@ -543,3 +543,16 @@ Reports and Ask share `services/finance/evidence.py` for owner-scoped snapshots 
 The agent allows three query rounds, at most six executed queries (two per round), then one final-answer call with tools disabled. Results are capped at 8,000 UTF-8 bytes each and 24,000 bytes across the turn. Oversized results are withheld with a request to narrow the query, rather than silently dropping rows or totals. Individual transaction pages contain at most 15 rows; breakdown pages at most 20. Date ranges are whole months, with explicit ranges capped at 240 months. A 75-second orchestration deadline and per-call SDK timeouts cap provider work; automatic SDK retries are disabled for these turns. Unknown tools, account selectors, unsupported filters and invalid ranges return safe tool errors. No arbitrary SQL, network or write tool exists.
 
 Provider protocols: OpenAI Responses function calls replay reasoning/output items with encrypted reasoning and `store=False`; Anthropic uses `tool_use`/`tool_result`; Mistral uses assistant tool calls and matching `tool_call_id` messages. Tests mock provider boundaries; no live financial payload is required for verification. The local demo continues to block external AI calls.
+
+
+## External LLM nutrition API
+
+For trusted external LLM clients, Janus exposes read-only recorded nutrition data. Use Nyx Account to generate a dedicated token (one active token per account; replacement revokes the old one). Supply it via the Authorization: Bearer header, never in the URL or in chat. The token grants nutrition:read only, cannot authenticate normal Janus routes, and can be revoked in Account. No AI provider is called.
+
+- GET /api/v1/external-llm/nutrition/daily?date=YYYY-MM-DD — entries and totals
+- GET /api/v1/external-llm/nutrition/today — same for the current Dublin day
+- GET /api/v1/external-llm/nutrition/history?start=YYYY-MM-DD&end=YYYY-MM-DD — inclusive daily totals, up to 31 days
+
+Dates use Europe/Dublin, including daylight saving. Empty days have data_status=no_entries (not evidence of fasting). Nutrition figures are recorded estimates. Responses are not cached; raw source messages are omitted. More than 500 entries on a day returns an error rather than incomplete totals. Token management uses the normal account JWT at /api/user/external-llm-nutrition-token (GET status, POST replace, DELETE revoke).
+
+A client must support authenticated HTTP actions or an appropriate connector; the endpoint alone does not grant ordinary ChatGPT chats access.
