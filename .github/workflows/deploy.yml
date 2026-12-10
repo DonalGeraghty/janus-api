@@ -14,13 +14,15 @@ env:
   # Retained so credentials encrypted before the rename remain decryptable.
   KMS_KEYRING: janus-gate
   REGION: europe-west1
+  REPOSITORY: janus-api
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
-    env:
-      PUSH_CRON_SECRET: ${{ secrets.PUSH_CRON_SECRET }}
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      id-token: write
     
     steps:
       - uses: actions/checkout@v4
@@ -48,58 +50,37 @@ jobs:
           JWT_SECRET_KEY: test-secret
         run: python -m unittest discover -s tests -v
       
-      - name: Google Auth
+      # Build before authentication so temporary Google credentials cannot enter the image.
+      - name: Build container image
+        run: docker build --tag "${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/${{ env.SERVICE_NAME }}:${GITHUB_SHA}" .
+
+      - name: Authenticate with Google Cloud using Workload Identity Federation
         id: auth
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
           project_id: ${{ env.PROJECT_ID }}
-          
+
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
-        
-      - name: Configure Docker
-        run: gcloud auth configure-docker
-        
-      - name: Set project
-        run: gcloud config set project ${{ env.PROJECT_ID }}
-        
-      - name: Enable APIs
-        run: |
-          gcloud services enable run.googleapis.com
-          gcloud services enable firestore.googleapis.com
-          gcloud services enable cloudbuild.googleapis.com
-          gcloud services enable cloudkms.googleapis.com
-          gcloud services enable cloudscheduler.googleapis.com
-          
-      - name: Create service account if not exists
-        run: |
-          if ! gcloud iam service-accounts describe ${{ env.RUNTIME_SERVICE_ACCOUNT }}@${{ env.PROJECT_ID }}.iam.gserviceaccount.com &> /dev/null; then
-            gcloud iam service-accounts create ${{ env.RUNTIME_SERVICE_ACCOUNT }} \
-              --display-name="Janus API"
-          fi
-          
-      - name: Grant Firestore permissions
-        run: |
-          gcloud projects add-iam-policy-binding ${{ env.PROJECT_ID }} \
-            --member="serviceAccount:${{ env.RUNTIME_SERVICE_ACCOUNT }}@${{ env.PROJECT_ID }}.iam.gserviceaccount.com" \
-            --role="roles/datastore.user"
-          gcloud projects add-iam-policy-binding ${{ env.PROJECT_ID }} \
-            --member="serviceAccount:${{ env.RUNTIME_SERVICE_ACCOUNT }}@${{ env.PROJECT_ID }}.iam.gserviceaccount.com" \
-            --role="roles/datastore.viewer"
 
-      - name: Grant KMS key permissions
+      - name: Verify Google Cloud target
         run: |
-          gcloud kms keys add-iam-policy-binding user-openai-keys \
-            --keyring="${KMS_KEYRING}" \
-            --location="${REGION}" \
-            --member="serviceAccount:${RUNTIME_SERVICE_ACCOUNT}@${PROJECT_ID}.iam.gserviceaccount.com" \
-            --role="roles/cloudkms.cryptoKeyEncrypterDecrypter"
-            
+          gcloud auth list --filter=status:ACTIVE --format='value(account)'
+          gcloud config get-value project
+
+      - name: Push container image
+        run: |
+          gcloud auth configure-docker "${{ env.REGION }}-docker.pkg.dev" --quiet
+          docker push "${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/${{ env.SERVICE_NAME }}:${GITHUB_SHA}"
+
+      # APIs, runtime IAM, KMS and the reminder scheduler are provisioned separately.
       - name: Deploy to Cloud Run
         run: |
           gcloud run deploy ${{ env.SERVICE_NAME }} \
-            --source . \
+            --image "${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/${{ env.SERVICE_NAME }}:${GITHUB_SHA}" \
+            --project ${{ env.PROJECT_ID }} \
             --region ${{ env.REGION }} \
             --service-account ${{ env.RUNTIME_SERVICE_ACCOUNT }}@${{ env.PROJECT_ID }}.iam.gserviceaccount.com \
             --allow-unauthenticated \
@@ -120,36 +101,3 @@ jobs:
         run: |
           echo "Testing deployed service at ${{ steps.service-url.outputs.url }}"
           curl -f ${{ steps.service-url.outputs.url }}/health || exit 1
-
-      - name: Configure push reminder scheduler
-        if: ${{ env.PUSH_CRON_SECRET != '' }}
-        run: |
-          JOB_NAME="nyx-push-reminders"
-          JOB_URI="${{ steps.service-url.outputs.url }}/api/internal/push/reminders"
-          if gcloud scheduler jobs describe "$JOB_NAME" --location="${{ env.REGION }}" >/dev/null 2>&1; then
-            gcloud scheduler jobs update http "$JOB_NAME" \
-              --location="${{ env.REGION }}" \
-              --schedule="*/5 * * * *" \
-              --uri="$JOB_URI" \
-              --http-method=POST \
-              --headers="X-Cron-Secret=$PUSH_CRON_SECRET"
-          else
-            gcloud scheduler jobs create http "$JOB_NAME" \
-              --location="${{ env.REGION }}" \
-              --schedule="*/5 * * * *" \
-              --uri="$JOB_URI" \
-              --http-method=POST \
-              --headers="X-Cron-Secret=$PUSH_CRON_SECRET"
-          fi
-          
-      - name: Comment on PR
-        if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: `🚀 **Deployment successful!**\n\nAuth API live at:\n${{ steps.service-url.outputs.url }}\n\n**Endpoints:**\n- POST ${{ steps.service-url.outputs.url }}/api/auth/register\n- POST ${{ steps.service-url.outputs.url }}/api/auth/login\n- GET ${{ steps.service-url.outputs.url }}/api/auth/me\n- GET ${{ steps.service-url.outputs.url }}/health`
-            })
