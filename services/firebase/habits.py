@@ -1,4 +1,4 @@
-"""Transactional, account-generation-scoped Aether state and dated check-ins."""
+"""Transactional, account-generation-scoped habit state and dated check-ins."""
 
 import copy
 import json
@@ -68,7 +68,7 @@ def _operate(email, account_id, operation, selection=None, deletion_token=None):
         if db_state.db is None:
             raise HabitError('Habit storage is unavailable', 503)
         user_ref = db_state.users_collection_ref.document(email)
-        state_ref = user_ref.collection('aether').document('state')
+        state_ref = user_ref.collection('habits').document('state')
         collection = user_ref.collection('habit_checkins')
 
         @firestore.transactional
