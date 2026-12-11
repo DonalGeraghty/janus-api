@@ -17,7 +17,7 @@ Janus is a Python/Flask REST API that owns authentication, account data, busines
 | AI | OpenAI, Anthropic and Mistral adapters; encrypted per-user provider credentials |
 | External integrations | Scoped, read-only nutrition API for Praxis |
 
-Firestore stores account-owned application records. Cloud KMS protects provider credentials. Google Sheets remains the authoritative finance workbook; Janus does not write to it. Finance uses an approved account/workbook binding, a dedicated impersonated reader and in-memory snapshots. A restart can require a new sync; missing coverage is not zero spending.
+Firestore stores account-owned application records. Habit state uses `users/{email}/habits/state` after the collection rename in [PR #52](https://github.com/DonalGeraghty/janus-api/pull/52); dated check-ins remain in `users/{email}/habit_checkins`. Cloud KMS protects provider credentials. Google Sheets remains the authoritative finance workbook; Janus does not write to it. Finance uses an approved account/workbook binding, a dedicated impersonated reader and in-memory snapshots. A restart can require a new sync; missing coverage is not zero spending.
 
 ## Development
 
