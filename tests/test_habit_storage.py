@@ -13,9 +13,10 @@ class HabitFirestoreTests(unittest.TestCase):
         self.user_ref, self.state_ref, self.checkins = Mock(), Mock(), Mock()
         self.user = {'account_id': 'generation-a'}
         self.user_ref.get.return_value = SimpleNamespace(exists=True, to_dict=lambda: self.user)
-        state_collection = Mock()
-        state_collection.document.return_value = self.state_ref
-        self.user_ref.collection.side_effect = lambda name: state_collection if name == 'aether' else self.checkins
+        self.state_collection = Mock()
+        self.state_collection.document.return_value = self.state_ref
+        collections = {'habits': self.state_collection, 'habit_checkins': self.checkins}
+        self.user_ref.collection.side_effect = collections.__getitem__
         self.state_ref.get.return_value = SimpleNamespace(exists=False)
         db_state.users_collection_ref = Mock()
         db_state.users_collection_ref.document.return_value = self.user_ref
@@ -35,6 +36,9 @@ class HabitFirestoreTests(unittest.TestCase):
     def test_creation_is_transactional_and_scoped_to_current_user(self):
         result = create_habit('user@example.com', 'generation-a', {'name': 'Read', 'description': '', 'icon': 'book', 'colour': '#d9c5a3', 'days': [4], 'category_id': None, 'group_id': None, 'start_date': '2026-10-09'})
         db_state.users_collection_ref.document.assert_called_with('user@example.com')
+        self.user_ref.collection.assert_any_call('habits')
+        self.user_ref.collection.assert_any_call('habit_checkins')
+        self.state_collection.document.assert_called_once_with('state')
         self.user_ref.get.assert_called_once_with(transaction=self.transaction)
         self.state_ref.get.assert_called_once_with(transaction=self.transaction)
         saved_ref, saved = self.transaction.set.call_args.args
