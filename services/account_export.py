@@ -11,7 +11,7 @@ from services.firebase.finance.rules import FinanceError, list_history, list_rul
 from services.firebase.habits import export_habits
 from services.firebase.nutrition import list_nutrition_entries
 from services.firebase.push import get_push_settings
-from services.firebase.users import get_user_record
+from services.firebase.users import get_user_record, workspace_preferences
 
 
 def build_account_export(email, account_id):
@@ -62,6 +62,7 @@ def build_account_export(email, account_id):
             "created_at": created_at.isoformat() if isinstance(created_at, datetime) else created_at,
             "ai_selection": selection_from_user_record(user),
             "reminders": reminders,
+            "workspace_preferences": workspace_preferences(user),
         },
         "habits": habits,
         "nutrition_entries": nutrition,

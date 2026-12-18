@@ -14,11 +14,13 @@ def bearer_token():
     return None
 
 
-def authenticated_identity():
+def authenticated_identity(*, include_workspace_preferences=False):
     identity = decode_access_token(bearer_token())
     if not identity:
         return None
     user = get_user_record(identity["email"])
     if not user or not account_id_matches(identity["account_id"], user):
         return None
+    if include_workspace_preferences:
+        identity['workspace_preferences'] = user.get('workspace_preferences', {})
     return identity

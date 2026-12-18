@@ -88,3 +88,7 @@ Application configuration includes `JWT_SECRET_KEY`, `VAPID_PRIVATE_KEY`, `VAPID
 Janus uses its dedicated runtime identity, scoped KMS access and keyless impersonation of the Sheets reader. The finance workbook must be shared Viewer and approved using the administrator scripts `scripts/setup_sheets_reader.py` and `scripts/approve_finance_workbook.py`. The legacy-named KMS keyring is retained for existing encrypted credentials; retiring a similarly named service account does not retire that keyring.
 
 Shared architecture and detailed operational documentation belong in [Atlas Docs](https://github.com/DonalGeraghty/atlas-docs).
+
+### Workspace preferences
+
+Account profile responses (`register`, `login`, `me`) include `workspace_preferences` for `nutrition`, `finance` and `habits`. Missing settings default to enabled. `PUT /api/user/workspaces/<workspace>` with `{"enabled": false}` updates one setting on the authenticated account and returns the complete map. These are display preferences only; data and API access are unchanged.
