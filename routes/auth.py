@@ -10,6 +10,7 @@ from core.auth_service import (
 )
 from services.firebase_service import delete_user_account, get_user_record_for_account_deletion
 from services.firebase.account_state import account_id_matches
+from services.firebase.users import WORKSPACE_IDS, save_workspace_preference, workspace_preferences
 from core.request_auth import authenticated_identity, bearer_token
 from services.account_export import build_account_export
 from services.firebase.finance.rules import FinanceError
@@ -43,6 +44,7 @@ def auth_register():
         user={
             "email": payload["email"],
             "account_id": payload["account_id"],
+            "workspace_preferences": workspace_preferences(payload),
         },
     ), 201
 
@@ -62,13 +64,14 @@ def auth_login():
         user={
             "email": payload["email"],
             "account_id": payload["account_id"],
+            "workspace_preferences": workspace_preferences(payload),
         },
     )
 
 
 @blueprint.get("/api/auth/me")
 def auth_me():
-    identity = authenticated_identity()
+    identity = authenticated_identity(include_workspace_preferences=True)
     if not identity:
         return jsonify(status="error", error="Unauthorized"), 401
     return jsonify(
@@ -76,8 +79,29 @@ def auth_me():
         user={
             "email": identity["email"],
             "account_id": identity["account_id"],
+            "workspace_preferences": workspace_preferences(identity),
         },
     )
+
+
+@blueprint.put("/api/user/workspaces/<workspace>")
+def workspace_preference_put(workspace):
+    identity = authenticated_identity()
+    if not identity:
+        return jsonify(status="error", error="Unauthorized"), 401
+    data = request.get_json(silent=True)
+    if (workspace not in WORKSPACE_IDS or not isinstance(data, dict)
+            or set(data) != {"enabled"} or type(data["enabled"]) is not bool):
+        return jsonify(status="error", error="Invalid workspace preference"), 400
+
+    saved, error, preferences = save_workspace_preference(
+        identity["email"], workspace, data["enabled"], identity["account_id"],
+    )
+    if not saved:
+        if error in {"not_found", "account_mismatch", "account_deleting"}:
+            return jsonify(status="error", error="Unauthorized"), 401
+        return jsonify(status="error", error="Could not save workspace preference"), 503
+    return jsonify(status="success", workspace_preferences=preferences)
 
 
 @blueprint.get("/api/auth/account/export")

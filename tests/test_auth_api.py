@@ -59,6 +59,36 @@ class AuthApiTests(unittest.TestCase):
             401,
         )
 
+    def test_workspace_preferences_are_private_persistent_and_non_destructive(self):
+        def register(email):
+            response = self.client.post("/api/auth/register", json={
+                "email": email, "password": "password123",
+            }).get_json()
+            return {"Authorization": f"Bearer {response['token']}"}, response["user"]
+
+        headers, user = register("user@example.com")
+        other_headers, _ = register("other@example.com")
+        defaults = {"nutrition": True, "finance": True, "habits": True}
+        self.assertEqual(user["workspace_preferences"], defaults)
+        endpoint = "/api/user/workspaces/"
+        self.assertEqual(self.client.put(endpoint + "finance", json={"enabled": False}).status_code, 401)
+        for key, body in [("unknown", {"enabled": False}), ("finance", {"enabled": 0}),
+                          ("finance", {"enabled": "false"}), ("finance", {"enabled": False, "email": "other@example.com"})]:
+            self.assertEqual(self.client.put(endpoint + key, headers=headers, json=body).status_code, 400)
+
+        record = db_state.auth_users_memory["user@example.com"]
+        record["unrelated_setting"] = "untouched"
+        for key in defaults:
+            self.assertEqual(self.client.put(endpoint + key, headers=headers, json={"enabled": False}).status_code, 200)
+        disabled = dict.fromkeys(defaults, False)
+        self.assertEqual(self.client.get("/api/auth/me", headers=headers).get_json()["user"]["workspace_preferences"], disabled)
+        self.assertEqual(self.client.get("/api/auth/me", headers=other_headers).get_json()["user"]["workspace_preferences"], defaults)
+        login = self.client.post("/api/auth/login", json={"email": "user@example.com", "password": "password123"})
+        self.assertEqual(login.get_json()["user"]["workspace_preferences"], disabled)
+        restored = self.client.put(endpoint + "finance", headers=headers, json={"enabled": True})
+        self.assertEqual(restored.get_json()["workspace_preferences"], {**disabled, "finance": True})
+        self.assertEqual(record["unrelated_setting"], "untouched")
+
     def test_duplicate_registration_is_rejected(self):
         payload = {"email": "user@example.com", "password": "password123"}
         self.assertEqual(self.client.post("/api/auth/register", json=payload).status_code, 201)

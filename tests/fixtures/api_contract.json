@@ -358,6 +358,12 @@
       ]
     },
     {
+      "path": "/api/user/workspaces/<workspace>",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
       "path": "/api/v1/external-llm/nutrition/daily",
       "methods": [
         "GET"

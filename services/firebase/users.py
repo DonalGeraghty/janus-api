@@ -29,6 +29,14 @@ from ..logging_service import logger
 
 
 ACCOUNT_DELETION_STALE_AFTER = timedelta(minutes=10)
+WORKSPACE_IDS = ('nutrition', 'finance', 'habits')
+
+
+def workspace_preferences(data):
+    stored = data.get('workspace_preferences')
+    if not isinstance(stored, dict):
+        stored = {}
+    return {key: stored.get(key) is not False for key in WORKSPACE_IDS}
 
 
 def _mark_account_deleting_in_transaction(
@@ -256,6 +264,7 @@ def _auth_record(email_key, data):
         "email": data.get("email", email_key),
         "password_hash": data.get("password_hash"),
         ACCOUNT_ID_FIELD: data.get(ACCOUNT_ID_FIELD),
+        "workspace_preferences": workspace_preferences(data),
     }
 
 
@@ -401,6 +410,45 @@ def save_ai_selection(email, provider, model, expected_account_id):
             "ai_model": model,
         })
         return True, None, selection
+
+
+def _save_workspace_preference_in_transaction(
+    transaction, user_ref, expected_account_id, workspace, enabled,
+):
+    document = user_ref.get(transaction=transaction)
+    if not document.exists:
+        return False, "not_found", None
+    data = document.to_dict() or {}
+    if data.get(ACCOUNT_DELETION_FIELD) or not account_id_matches(expected_account_id, data):
+        return False, "account_mismatch", None
+
+    stored = data.get("workspace_preferences")
+    preferences = dict(stored) if isinstance(stored, dict) else {}
+    preferences[workspace] = enabled
+    transaction.update(user_ref, {"workspace_preferences": preferences})
+    return True, None, workspace_preferences({"workspace_preferences": preferences})
+
+
+def save_workspace_preference(email, workspace, enabled, expected_account_id):
+    email_key = normalize_user_email(email)
+    if not email_key or workspace not in WORKSPACE_IDS or type(enabled) is not bool:
+        return False, "invalid_preference", None
+    if db_state.users_collection_ref:
+        result = _run_account_transaction(
+            _save_workspace_preference_in_transaction,
+            email_key, expected_account_id, workspace, enabled,
+        )
+        return result if len(result) == 3 else (*result, None)
+
+    with db_state.memory_lock:
+        user = db_state.auth_users_memory.get(email_key)
+        if not user or user.get(ACCOUNT_DELETION_FIELD) or not account_id_matches(expected_account_id, user):
+            return False, "account_mismatch", None
+        stored = user.get("workspace_preferences")
+        preferences = dict(stored) if isinstance(stored, dict) else {}
+        preferences[workspace] = enabled
+        user["workspace_preferences"] = preferences
+        return True, None, workspace_preferences(user)
 
 
 def _clear_user_memory(email_key):
