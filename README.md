@@ -13,11 +13,22 @@ Janus is a Python/Flask REST API that owns authentication, account data, busines
 | Accounts | Authentication, account settings, data export and guarded deletion |
 | Nutrition | AI-assisted meal analysis, validated entries and totals |
 | Habits | Schedules, check-ins, streaks and reminders |
-| Finance | Read-only Sheets imports, deterministic accounting rules, reports and scoped AI questions |
+| Finance | Read-only Sheets imports, deterministic ledger aggregation, reports and scoped AI questions |
 | AI | OpenAI, Anthropic and Mistral adapters; encrypted per-user provider credentials |
 | External integrations | Scoped, read-only nutrition API for Praxis |
 
 Firestore stores account-owned application records. Habit state uses `users/{email}/habits/state` after the collection rename in [PR #52](https://github.com/DonalGeraghty/janus-api/pull/52); dated check-ins remain in `users/{email}/habit_checkins`. Cloud KMS protects provider credentials. Google Sheets remains the authoritative finance workbook; Janus does not write to it. Finance uses an approved account/workbook binding, a dedicated impersonated reader and in-memory snapshots. A restart can require a new sync; missing coverage is not zero spending.
+
+## Finance accounting contract
+
+The combined data ledger is the source of truth for transaction ID, month, signed EUR amount, type, category and inclusion flag. Entry assistants (including Dot) and statement reconciliation apply categorisation and accounting policy before writing the ledger; Janus does not reclassify entries or apply Firestore rules during sync, reports, finance chat or ledger export.
+
+- Sum included (`YES`) Income, Expense and Refund rows by calendar month and recorded category. Expenses are negative; refunds are positive and offset the same category.
+- Transfers are never budget expenditure. Sinking-fund contributions are recorded as included expenses, receiving legs and previously funded payments excluded; separately record any unfunded portion and refunds of unused recognised contributions.
+- Never infer balances, change categories, or reconstruct accounting from descriptions. Net worth uses the separate dated snapshot tab.
+- Flag malformed or duplicate IDs for review without modifying the sheet; preserve month-only entries as provisional. Historical rules and dry-run/export endpoints remain for compatibility, not calculation. Report metadata's legacy rule-set version is fixed at zero.
+
+See [Atlas finance integration](https://github.com/DonalGeraghty/atlas-docs/blob/main/integrations/finance.md).
 
 ## Development
 

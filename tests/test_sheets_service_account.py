@@ -15,7 +15,7 @@ from services.finance.sheets import SheetsError
 READER = "reader@synthetic-project.iam.gserviceaccount.com"
 WORKBOOK = "synthetic_finance_workbook_0123456789"
 RECORD = {"Transaction ID": "synthetic-1", "Date": "2026-11-24", "Month": "2026-11",
-          "Amount EUR": -10, "Type": "Expense", "Include provisional totals": "YES"}
+          "Amount EUR": -10, "Type": "Expense", "Category": "Groceries", "Include provisional totals": "YES"}
 GRID = [list(HEADER_TO_FIELD), [RECORD.get(key, "") for key in HEADER_TO_FIELD]]
 
 

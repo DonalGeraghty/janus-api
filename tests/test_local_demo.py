@@ -48,7 +48,7 @@ class LocalDemoTests(unittest.TestCase):
         for path in ("/api/finance/connection", "/api/user/ai-credentials/openai"):
             self.assertEqual(self.client.put(path, headers=self.headers, json={}).status_code, 403)
 
-    def test_csv_rules_apply_to_ledger_and_charts_without_reimporting_data(self):
+    def test_legacy_csv_rules_do_not_change_ledger_or_charts(self):
         from services.finance.sync import get_snapshot
         before = get_snapshot(DEMO_EMAIL)
         snapshot_id = before["snapshot_id"]
@@ -71,24 +71,24 @@ class LocalDemoTests(unittest.TestCase):
             response = self.client.get(f"/api/finance/{endpoint}?period=all", headers=self.headers)
             self.assertEqual(response.status_code, 200, response.json)
             self.assertEqual(response.json["meta"]["snapshot_id"], snapshot_id)
-            self.assertEqual(response.json["meta"]["rule_set_version"], version)
+            self.assertEqual(response.json["meta"]["rule_set_version"], 0)
         rows = self.client.get("/api/finance/transactions?period=all&merchant=Example%20Market", headers=self.headers).json["transactions"]
         self.assertEqual(len(rows), 6)
-        self.assertTrue(all(row["category"] == "Groceries" and row["derived"]["category"] == "Food" for row in rows))
-        self.assertTrue(all(row["derived"]["review"] for row in rows))
+        self.assertTrue(all(row["category"] == "Groceries" and row["derived"]["category"] == "Groceries" for row in rows))
+        self.assertTrue(all(not row["derived"]["review"] for row in rows))
         dry_run = self.client.post("/api/finance/rules/test", headers=self.headers,
                                     json={"rows": [{k: v for k, v in row.items() if k != "derived"} for row in rows]})
         self.assertEqual(dry_run.status_code, 200, dry_run.json)
-        self.assertEqual([r["derived"] for r in dry_run.json["results"]], [r["derived"] for r in rows])
+        self.assertNotEqual([r["derived"] for r in dry_run.json["results"]], [r["derived"] for r in rows])
         categories = self.client.get("/api/finance/categories?period=all", headers=self.headers).json["categories"]
-        self.assertIn({"name": "Food", "total": "-2846.80", "count": 6}, categories)
+        self.assertIn({"name": "Groceries", "total": "-2846.80", "count": 6}, categories)
         from decimal import Decimal
         summary = self.client.get("/api/finance/summary?period=all", headers=self.headers).json["summary"]
-        self.assertEqual(summary["adjusted_totals"]["net"], "4952.70")
+        self.assertEqual(summary["adjusted_totals"]["net"], "4031.30")
         self.assertEqual(summary["sheet_totals"]["net"], "4031.30")
         for endpoint, key in (("cashflow", "cashflow"), ("trends", "trends")):
             points = self.client.get(f"/api/finance/{endpoint}?period=all", headers=self.headers).json[key]
-            self.assertEqual(sum(Decimal(point["net"]) for point in points), Decimal("4952.70"))
+            self.assertEqual(sum(Decimal(point["net"]) for point in points), Decimal("4031.30"))
         self.assertEqual(get_snapshot(DEMO_EMAIL)["rule_set_version"], 0)  # source snapshot untouched
 
     def test_demo_has_realistic_positive_and_negative_months(self):

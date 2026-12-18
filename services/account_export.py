@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from core.finance.calculations import derive_rows, parse_net_worth
+from core.finance.calculations import ledger_rows, parse_net_worth
 from services.ai_catalog import selection_from_user_record
 from services.finance.sync import get_snapshot
 from services.firebase.account_state import account_id_matches
@@ -46,7 +46,7 @@ def build_account_export(email, account_id):
             "imported_at": snapshot["fetched_at"],
             "coverage": snapshot["coverage"],
             "warnings": snapshot["warnings"],
-            "transactions": derive_rows(rules["rules"], snapshot["rows"]),
+            "transactions": ledger_rows(snapshot["rows"]),
             "net_worth": parse_net_worth(snapshot.get("snapshot_grid")),
         }
 
