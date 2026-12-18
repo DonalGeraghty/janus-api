@@ -25,7 +25,7 @@ from services.ai_errors import (
     AIServiceError,
 )
 from services.ai_service import analyze_meal
-from services.ai_contract import MAX_MEAL_MESSAGE_LENGTH
+from services.ai_contract import MAX_MEAL_MESSAGE_LENGTH, meal_conversation_history
 from core.request_auth import authenticated_identity
 from services.ai_credentials import (
     provider_billing_message,
@@ -40,6 +40,7 @@ blueprint = Blueprint("nutrition", __name__)
 
 
 @blueprint.post("/api/nutrition/analyze")
+@blueprint.post("/api/nutrition/conversation")
 def nutrition_analyze():
     identity = authenticated_identity()
     if not identity:
@@ -54,6 +55,13 @@ def nutrition_analyze():
         return jsonify(status="error", error="Message is required"), 400
     if len(message.strip()) > MAX_MEAL_MESSAGE_LENGTH:
         return jsonify(status="error", error="Message must be 2000 characters or fewer"), 400
+
+    history = None
+    if request.path == "/api/nutrition/conversation":
+        try:
+            history = meal_conversation_history(data.get("history", []))
+        except ValueError:
+            return jsonify(status="error", error="invalid_history", message="Invalid meal conversation history"), 400
 
     selection, credential, error = selected_ai_credential(
         email,
@@ -90,7 +98,7 @@ def nutrition_analyze():
             provider=provider,
             aad_version=stored_credential_aad_version(provider, credential),
         )
-        analysis = analyze_meal(message, email, api_key, provider, model)
+        analysis = analyze_meal(message, email, api_key, provider, model, **({"history": history} if history is not None else {}))
     except ValueError as error:
         message = (
             "Message must be 2000 characters or fewer"
@@ -347,3 +355,4 @@ def nutrition_entry_update(entry_id):
         logger.error("Nutrition entry update failed for %s: %s", email, error)
         return jsonify(status="error", error="Could not update nutrition entry"), 500
     return jsonify(status="success", entry=entry)
+

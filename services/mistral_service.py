@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from .ai_contract import (
     MAX_MEAL_MESSAGE_LENGTH,
     MEAL_ANALYSIS_PROMPT,
+    meal_prompt_and_messages,
     MealAnalysis,
 )
 from .ai_errors import (
@@ -115,7 +116,7 @@ def has_model(api_key, model):
     return bool(capabilities and capabilities.completion_chat and capabilities.function_calling)
 
 
-def analyze_meal(message, email, api_key, model):
+def analyze_meal(message, email, api_key, model, *, history=None):
     if not isinstance(message, str) or not message.strip():
         raise ValueError("message_required")
     message = message.strip()
@@ -123,14 +124,13 @@ def analyze_meal(message, email, api_key, model):
         raise ValueError("message_too_long")
     model = _normalize_model(model)
 
+    prompt, messages = meal_prompt_and_messages(message, history)
+
     try:
         with Mistral(api_key=api_key) as client:
             response = client.chat.parse(
                 model=model,
-                messages=[
-                    {"role": "system", "content": MEAL_ANALYSIS_PROMPT},
-                    {"role": "user", "content": message},
-                ],
+                messages=[{"role": "system", "content": prompt}, *messages],
                 response_format=MealAnalysis,
                 temperature=0,
             )
@@ -174,3 +174,4 @@ def finance_agent_turn(system, messages, tools, email, api_key, model, tools_ena
                          continuation=[message.model_dump(exclude_unset=True)])
     except (errors.MistralError, httpx.RequestError, ValidationError, json.JSONDecodeError, TypeError) as error:
         _raise_mapped_mistral_error(error)
+

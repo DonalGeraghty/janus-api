@@ -248,6 +248,12 @@
       ]
     },
     {
+      "path": "/api/nutrition/conversation",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
       "path": "/api/nutrition/entries",
       "methods": [
         "GET"
@@ -386,6 +392,7 @@
     "endpoints": {
       "add_push_subscription": "POST /api/user/push-subscriptions",
       "analyze_meal": "POST /api/nutrition/analyze",
+      "converse_meal": "POST /api/nutrition/conversation {message, history}",
       "create_nutrition_entry": "POST /api/nutrition/entries",
       "current_user": "GET /api/auth/me",
       "delete_account": "DELETE /api/auth/account",
@@ -432,3 +439,4 @@
     "service": "Janus API"
   }
 }
+

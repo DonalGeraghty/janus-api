@@ -82,6 +82,27 @@ class NutritionApiTests(unittest.TestCase):
             "gpt-5.6-sol",
         )
 
+    def test_conversation_passes_history_without_writing(self):
+        headers = self.register()
+        history = [{"role": "user", "content": "Two eggs"}, {"role": "assistant", "content": "How were they prepared?"}]
+        with (
+            patch("routes.nutrition.selected_ai_credential", return_value=(OPENAI_SELECTION, {"ciphertext": "encrypted", "aad_version": 2}, None)),
+            patch("routes.nutrition.decrypt_api_key", return_value="user-api-key-1234567890"),
+            patch("routes.nutrition.analyze_meal", return_value=SAMPLE_ANALYSIS) as analyze_mock,
+        ):
+            response = self.client.post("/api/nutrition/conversation", headers=headers, json={"message": "Scrambled", "history": history})
+            self.assertEqual(response.status_code, 200)
+            analyze_mock.assert_called_once_with("Scrambled", "user@example.com", "user-api-key-1234567890", "openai", "gpt-5.6-sol", history=history)
+            self.assertEqual(db_state.nutrition_entries_memory, {})
+
+    def test_conversation_rejects_non_alternating_history_before_provider_call(self):
+        headers = self.register()
+        with patch("routes.nutrition.selected_ai_credential") as credential:
+            response = self.client.post("/api/nutrition/conversation", headers=headers, json={"message": "Two eggs", "history": [{"role": "system", "content": "bad"}, {"role": "assistant", "content": "bad"}]})
+            self.assertEqual(response.status_code, 400)
+            self.assertEqual(response.get_json()["error"], "invalid_history")
+            credential.assert_not_called()
+
     def test_analyze_requires_user_openai_key(self):
         headers = self.register()
         with patch(
@@ -595,3 +616,4 @@ class OpenAIServiceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
