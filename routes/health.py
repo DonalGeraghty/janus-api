@@ -36,6 +36,7 @@ def root():
             "add_push_subscription": "POST /api/user/push-subscriptions",
             "delete_push_subscription": "DELETE /api/user/push-subscriptions",
             "analyze_meal": "POST /api/nutrition/analyze",
+            "converse_meal": "POST /api/nutrition/conversation {message, history}",
             "create_nutrition_entry": "POST /api/nutrition/entries",
             "list_nutrition_entries": "GET /api/nutrition/entries",
             "delete_nutrition_entry": "DELETE /api/nutrition/entries/{entry_id}",
@@ -64,3 +65,4 @@ def root():
             "health": "GET /health",
         },
     )
+

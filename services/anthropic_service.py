@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from .ai_contract import (
     MAX_MEAL_MESSAGE_LENGTH,
     MEAL_ANALYSIS_PROMPT,
+    meal_prompt_and_messages,
     MealAnalysis,
 )
 from .ai_errors import (
@@ -135,13 +136,15 @@ def has_model(api_key, model):
     return True
 
 
-def analyze_meal(message, email, api_key, model=None):
+def analyze_meal(message, email, api_key, model=None, *, history=None):
     if not isinstance(message, str) or not message.strip():
         raise ValueError("message_required")
     message = message.strip()
     if len(message) > MAX_MEAL_MESSAGE_LENGTH:
         raise ValueError("message_too_long")
     model = _model_name(model)
+
+    prompt, messages = meal_prompt_and_messages(message, history)
 
     try:
         with Anthropic(
@@ -152,8 +155,8 @@ def analyze_meal(message, email, api_key, model=None):
             response = client.messages.parse(
                 model=model,
                 max_tokens=MEAL_ANALYSIS_MAX_TOKENS,
-                system=MEAL_ANALYSIS_PROMPT,
-                messages=[{"role": "user", "content": message}],
+                system=prompt,
+                messages=messages,
                 output_format=MealAnalysis,
             )
         analysis = _parsed_response(
@@ -194,3 +197,4 @@ def finance_agent_turn(system, messages, tools, email, api_key, model=None, tool
         return AgentTurn(text=text, calls=calls, continuation=[{'role': 'assistant', 'content': response.content}])
     except (AnthropicError, ValidationError, json.JSONDecodeError, TypeError) as error:
         _raise_mapped_anthropic_error(error)
+

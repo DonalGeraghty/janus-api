@@ -96,7 +96,7 @@ def provider_has_model(provider, api_key, model):
     return _call_provider(provider, "has_model", api_key, model)
 
 
-def analyze_meal(message, email, api_key, provider="openai", model=None):
+def analyze_meal(message, email, api_key, provider="openai", model=None, *, history=None):
     if not is_supported_provider(provider):
         raise ValueError("invalid_provider")
     model = _validated_model(provider, model)
@@ -107,9 +107,11 @@ def analyze_meal(message, email, api_key, provider="openai", model=None):
         email,
         api_key,
         model,
+        **({"history": history} if history is not None else {}),
     )
 
 
 def finance_agent_turn(system, messages, tools, email, api_key, provider='openai', model=None, tools_enabled=True, timeout=20):
     return _call_provider(provider, 'finance_agent_turn', system, messages, tools, email, api_key,
                           _validated_model(provider, model), tools_enabled=tools_enabled, timeout=timeout)
+

@@ -20,6 +20,7 @@ from .ai_catalog import is_catalog_model
 from .ai_contract import (
     MAX_MEAL_MESSAGE_LENGTH,
     MEAL_ANALYSIS_PROMPT,
+    meal_prompt_and_messages,
     MealAnalysis,
 )
 from .ai_errors import (
@@ -146,7 +147,7 @@ def has_model(api_key, model):
     return True
 
 
-def analyze_meal(message, email, api_key, model=None):
+def analyze_meal(message, email, api_key, model=None, *, history=None):
     if not isinstance(message, str) or not message.strip():
         raise ValueError("message_required")
     message = message.strip()
@@ -155,13 +156,12 @@ def analyze_meal(message, email, api_key, model=None):
 
     model = _model_name(model)
     options = {"reasoning": {"effort": "low"}} if is_catalog_model("openai", model) else {}
+    prompt, messages = meal_prompt_and_messages(message, history)
+
     try:
         response = OpenAI(api_key=api_key).responses.parse(
             model=model,
-            input=[
-                {"role": "system", "content": MEAL_ANALYSIS_PROMPT},
-                {"role": "user", "content": message},
-            ],
+            input=[{"role": "system", "content": prompt}, *messages],
             text_format=MealAnalysis,
             safety_identifier=_safety_identifier(email),
             store=False,
@@ -210,3 +210,4 @@ def finance_agent_turn(system, messages, tools, email, api_key, model=None, tool
     except (AuthenticationError, PermissionDeniedError, RateLimitError, APIConnectionError,
             APITimeoutError, APIStatusError, ValidationError, json.JSONDecodeError, TypeError) as error:
         _raise_mapped_openai_error(error)
+
