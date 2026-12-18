@@ -24,7 +24,7 @@ from services.firebase.finance.connections import (
     get_finance_connection_status,
     load_finance_credential,
 )
-from services.firebase.finance.rules import FinanceError, list_rules
+from services.firebase.finance.rules import FinanceError
 
 
 _locks_guard = threading.Lock()
@@ -134,7 +134,7 @@ def sync_now(email, account_id):
             "workbook_id": connection["workbook_id"],
             "account_id": account_id,
             "binding": binding,
-            "rule_set_version": list_rules(email, account_id)["rule_set_version"],
+            "rule_set_version": 0,
             "rows": transactions,
             "snapshot_grid": snapshot_grid,
             "warnings": warnings,
@@ -170,7 +170,7 @@ def sync_status(email, account_id):
             status = _empty_status()
         status.pop("binding", None)
         status["sync_required"] = snapshot is None
-        status["rule_set_version"] = list_rules(email, account_id)["rule_set_version"]
+        status["rule_set_version"] = 0
         return status
 
 

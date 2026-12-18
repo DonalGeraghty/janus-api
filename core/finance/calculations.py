@@ -2,13 +2,13 @@
 
 All money math uses Decimal; JSON serialization emits decimal strings with a
 documented currency (EUR) and timezone (Europe/Dublin). Periods are whole
-calendar months. Missing months are gaps, never zeros. Rule-adjusted results
-are always reported next to the unmodified sheet baseline (reconciliation bridge).
+calendar months. Missing months are gaps, never zeros. Reports use the authoritative ledger; legacy rule previews remain isolated.
 """
 
 import re
 from datetime import date, datetime
-from decimal import Decimal
+from collections import Counter
+from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from .rule_engine import (
@@ -109,8 +109,83 @@ def _money(value):
     return format(value.quantize(CENT), "f")
 
 
+def ledger_rows(rows):
+    """Project authoritative ledger fields without interpreting descriptions or rules.
+
+    Ambiguous structural errors are flagged, not repaired. Duplicate IDs are
+    held for reconciliation; a known month without an exact day remains usable.
+    """
+    counts = Counter(r.get("transaction_id") for r in rows if r.get("transaction_id"))
+    result = []
+    for row in rows:
+        kind, category = row.get("type"), row.get("category")
+        flag, month = row.get("include_provisional_totals"), row.get("month")
+        warnings = []
+        try:
+            amount = Decimal(str(row.get("amount_eur")))
+            if not amount.is_finite() or amount != amount.quantize(CENT):
+                raise InvalidOperation
+        except (InvalidOperation, ValueError):
+            amount = Decimal(0)
+            warnings.append("invalid_amount")
+        if not row.get("transaction_id"):
+            warnings.append("missing_transaction_id")
+        elif counts[row["transaction_id"]] > 1:
+            warnings.append("duplicate_transaction_id")
+        if not month or not MONTH_RE.fullmatch(month):
+            warnings.append("invalid_month")
+        if kind not in (*BUDGET_TYPES, "Transfer"):
+            warnings.append("invalid_type")
+        if flag not in ("YES", "NO"):
+            warnings.append("invalid_inclusion_flag")
+        if flag == "YES" and kind in BUDGET_TYPES and not category:
+            warnings.append("missing_category")
+        if (kind == "Expense" and amount > 0) or (kind in ("Income", "Refund") and amount < 0):
+            warnings.append("invalid_amount_sign")
+        if row.get("date") and month and row["date"][:7] != month:
+            warnings.append("date_month_mismatch")
+        reason = warnings[0] if warnings else (
+            "transfer_not_budget" if kind == "Transfer" else
+            "sheet_inclusion_not_yes" if flag != "YES" else None)
+        if kind == "Transfer" and flag == "YES":
+            warnings.append("transfer_inclusion_conflict")
+        if not row.get("date") and not reason:
+            warnings.append("missing_exact_date")
+        effective = amount if reason is None else Decimal(0)
+        result.append({**row, "derived": {
+            "source": "ledger", "type": kind, "category": category,
+            "excluded": reason is not None, "exclusion_reason": reason,
+            "review": bool(warnings), "warnings": warnings,
+            "applied_rules": [], "rule_id": None, "action": None, "action_value": "",
+            "effective_budget_amount_eur": _money(effective),
+            "investment_amount_eur": "0.00", "transfer_amount_eur": "0.00",
+        }})
+    return result
+
+
+def ledger_provisional(rows):
+    return any(r["derived"]["review"] for r in rows)
+
+
+def ledger_budget_view(rows, start, end):
+    scope = _scope(rows, start, end)
+    totals = _totals(scope)
+    months = sorted({r["month"] for r in rows if r.get("month") and MONTH_RE.fullmatch(r["month"])})
+    return {"period": {"start": start, "end": end}, "sheet_totals": totals, "adjusted_totals": totals,
+            "reconciliation_bridge": dict.fromkeys(("income", "spending", "refunds", "net"), "0.00"),
+            "receipt_conflicts": [], "gaps": [m for m in month_list(start, end) or [] if m not in months],
+            "available_months": months, "provisional": ledger_provisional(scope), "currency": "EUR",
+            "review_count": sum(r["derived"]["review"] for r in scope),
+            "excluded_invalid_count": sum(r["derived"]["review"] and r["derived"]["excluded"] for r in scope)}
+
+
+def ledger_sinking_status():
+    return {"available": False, "provisional": True,
+            "reason": "Sinking fund balances require reconciled account balances; budget recognition is recorded in the ledger."}
+
+
 def derive_rows(rules, rows):
-    """Attach a derived interpretation to each row. Source fields are never rewritten."""
+    """Legacy rule dry-run only. Never used by live ledger reporting."""
     active = active_executable_rules(rules)
     derived = []
     for original in rows:

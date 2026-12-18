@@ -5,7 +5,7 @@ from flask import g, jsonify, request
 from core.finance import calculations as finance_calc
 from services.finance import sync as finance_sync
 from services.firebase.finance.rules import FinanceError
-from services.finance.evidence import snapshot_and_rules
+from services.finance.evidence import ledger_snapshot
 from .shared import blueprint
 
 
@@ -44,8 +44,8 @@ def _meta(snapshot):
 
 
 def _rows(identity):
-    snapshot, rules = snapshot_and_rules(identity)
-    return snapshot, finance_calc.derive_rows(rules, snapshot["rows"])
+    snapshot = ledger_snapshot(identity)
+    return snapshot, finance_calc.ledger_rows(snapshot["rows"])
 
 
 @blueprint.get("/transactions")
@@ -88,7 +88,7 @@ def summary():
     identity = g.finance_identity
     snapshot, rows = _rows(identity)
     start, end = _period()
-    return jsonify(status="success", meta=_meta(snapshot), summary=finance_calc.budget_view(rows, start, end))
+    return jsonify(status="success", meta=_meta(snapshot), summary=finance_calc.ledger_budget_view(rows, start, end))
 
 
 @blueprint.get("/cashflow")
@@ -130,7 +130,7 @@ def trends():
 @blueprint.get("/net-worth")
 def net_worth():
     identity = g.finance_identity
-    snapshot, _rules = snapshot_and_rules(identity)
+    snapshot = ledger_snapshot(identity)
     return jsonify(status="success", meta=_meta(snapshot), net_worth=finance_calc.parse_net_worth(snapshot.get("snapshot_grid")))
 
 
@@ -138,4 +138,4 @@ def net_worth():
 def sinking_funds():
     identity = g.finance_identity
     snapshot, rows = _rows(identity)
-    return jsonify(status="success", meta=_meta(snapshot), sinking_funds=finance_calc.sinking_ledger(rows))
+    return jsonify(status="success", meta=_meta(snapshot), sinking_funds=finance_calc.ledger_sinking_status())

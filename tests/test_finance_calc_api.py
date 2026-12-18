@@ -506,7 +506,7 @@ class FinanceReadApiTests(unittest.TestCase):
         sinking = self.client.get("/api/finance/sinking-funds", headers=self.headers).get_json()["sinking_funds"]
         self.assertTrue(sinking["provisional"])
 
-    def test_rules_apply_to_summary_with_reason_per_row(self):
+    def test_legacy_rules_do_not_override_ledger(self):
         rule = {"rule_id": "A05", "scope": "janus", "name": "Transfers", "type": "accounting",
                 "field": "type", "operator": "equals", "value": "Transfer",
                 "action": "exclude", "action_value": "budget_cashflow", "priority": 300,
@@ -516,7 +516,7 @@ class FinanceReadApiTests(unittest.TestCase):
         self.fetch_mock.side_effect = grid_for(GRID + [["T-004", serial(2026, 11, 6), "2026-11", "BOI", "Transfer out", "BOI savings", "-500", 0, "Transfer", "", "", "", "Manual only", "", None, "YES", ""]])
         self.client.post("/api/finance/sync", headers=self.headers)
         rows = self.client.get("/api/finance/transactions?period=all&type=Transfer", headers=self.headers).get_json()["transactions"]
-        self.assertEqual(rows[0]["derived"]["rule_id"], "A05")
+        self.assertIsNone(rows[0]["derived"]["rule_id"])
         self.assertTrue(rows[0]["derived"]["excluded"])
         summary = self.client.get("/api/finance/summary?period=all", headers=self.headers).get_json()["summary"]
         self.assertEqual(summary["adjusted_totals"]["spending"], "-1032.34")

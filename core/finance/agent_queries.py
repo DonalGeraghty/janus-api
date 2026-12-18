@@ -1,4 +1,4 @@
-"""Read-only finance-agent queries over one pinned, rule-interpreted snapshot."""
+"""Read-only finance-agent queries over one pinned, authoritative ledger snapshot."""
 import json
 from datetime import date
 from collections import defaultdict
@@ -46,9 +46,9 @@ TOOLS = {
     'get_financial_totals': (Scope, 'Calculate exact income, gross spending, refunds and net for a period, optionally filtered by category or merchant. Use this for groceries last month. Case-insensitive exact category/merchant matching. For explicit start/end months omit period or set it null.'),
     'get_spending_breakdown': (Breakdown, 'Rank spending by category or merchant for a period. Returns gross spending separately from refunds and income, with pagination. Discover category/merchant names here. Explicit start/end overrides the default period when period is omitted.'),
     'get_monthly_cashflow': (Breakdown, 'Get monthly income, spending, refunds and net for a period, with pagination. Set period last_12 for a year of trends.'),
-    'find_transactions': (Transactions, 'Find a small page of matching transactions, newest first. Use only when individual examples or detail are needed; totals and counts must come from get_financial_totals, never from summing this sample. Search matches merchant, description or ID. Transfers may be requested explicitly.'),
+    'find_transactions': (Transactions, 'Find a small page of matching transactions, newest first. Use only when individual examples or detail are needed; totals and counts must come from get_financial_totals, never from summing this sample. Search matches merchant, description or ID. Only included budget transactions are returned.'),
     'compare_spending': (Compare, 'Compare exact totals in two month ranges with identical category/merchant filters. The first range uses period or start/end; the second uses compare_start/compare_end. Janus computes the changes.'),
-    'get_financial_status': (Status, 'Read net worth, sinking fund status or active financial rules, only if relevant to the question.'),
+    'get_financial_status': (Status, 'Read net worth, sinking fund availability or accounting source, only if relevant to the question.'),
 }
 
 
@@ -57,14 +57,13 @@ def tool_definitions():
 
 
 class FinanceQueries:
-    def __init__(self, snapshot, rules, today=None):
+    def __init__(self, snapshot, rules=None, today=None):
         self.snapshot = snapshot
-        self.rules = rules
         self.today = today or calc.today_dublin()
-        # Interpret full history once: sinking-fund recognition can cross years.
-        self.rows = calc.derive_rows(rules, snapshot['rows'])
+        # Source fields already encode budget recognition.
+        self.rows = calc.ledger_rows(snapshot['rows'])
         self.months = sorted({r['month'] for r in self.rows if r.get('month')})
-        self.provisional = calc.sinking_ledger(self.rows)['provisional']
+        self.provisional = calc.ledger_provisional(self.rows)
 
     def overview(self, stale=False):
         start, end = calc.resolve_period('this_month', today=self.today)
@@ -169,9 +168,8 @@ class FinanceQueries:
     def status(self, topic):
         base = {'currency': 'EUR', 'provisional': self.provisional}
         if topic == 'rules':
-            return {**base, 'rules': [{k: r.get(k) for k in ('rule_id', 'name', 'field', 'operator', 'value', 'action', 'priority')} for r in self.rules[:20]],
-                    'total_rules': len(self.rules), 'truncated': len(self.rules) > 20}
+            return {**base, 'source': 'ledger', 'message': 'Rules are applied at transaction entry and reconciliation, not reporting.'}
         if topic == 'sinking_funds':
-            return {**base, 'status': calc.sinking_ledger(self.rows)}
+            return {**base, 'status': calc.ledger_sinking_status()}
         worth = calc.parse_net_worth(self.snapshot.get('snapshot_grid'))
         return {**base, **({'available': True, 'latest': worth['latest'], 'history': worth['history'][-6:]} if worth.get('available') else worth)}
