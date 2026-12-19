@@ -68,8 +68,12 @@ class AuthApiTests(unittest.TestCase):
 
         headers, user = register("user@example.com")
         other_headers, _ = register("other@example.com")
-        defaults = {"nutrition": True, "finance": True, "habits": True}
+        defaults = {"nutrition": True, "finance": False, "habits": False}
         self.assertEqual(user["workspace_preferences"], defaults)
+        self.assertEqual(db_state.auth_users_memory["user@example.com"]["workspace_preferences"], defaults)
+        self.assertEqual(self.client.get("/api/auth/me", headers=headers).get_json()["user"]["workspace_preferences"], defaults)
+        login = self.client.post("/api/auth/login", json={"email": "user@example.com", "password": "password123"})
+        self.assertEqual(login.get_json()["user"]["workspace_preferences"], defaults)
         endpoint = "/api/user/workspaces/"
         self.assertEqual(self.client.put(endpoint + "finance", json={"enabled": False}).status_code, 401)
         for key, body in [("unknown", {"enabled": False}), ("finance", {"enabled": 0}),
@@ -78,6 +82,10 @@ class AuthApiTests(unittest.TestCase):
 
         record = db_state.auth_users_memory["user@example.com"]
         record["unrelated_setting"] = "untouched"
+        for key in ("finance", "habits"):
+            defaults_with_enabled = {**defaults, "finance": True, "habits": key == "habits"}
+            response = self.client.put(endpoint + key, headers=headers, json={"enabled": True})
+            self.assertEqual(response.get_json()["workspace_preferences"], defaults_with_enabled)
         for key in defaults:
             self.assertEqual(self.client.put(endpoint + key, headers=headers, json={"enabled": False}).status_code, 200)
         disabled = dict.fromkeys(defaults, False)
@@ -88,6 +96,20 @@ class AuthApiTests(unittest.TestCase):
         restored = self.client.put(endpoint + "finance", headers=headers, json={"enabled": True})
         self.assertEqual(restored.get_json()["workspace_preferences"], {**disabled, "finance": True})
         self.assertEqual(record["unrelated_setting"], "untouched")
+
+    def test_legacy_accounts_without_workspace_preferences_keep_all_workspaces_enabled(self):
+        response = self.client.post("/api/auth/register", json={
+            "email": "legacy@example.com", "password": "password123",
+        }).get_json()
+        headers = {"Authorization": f"Bearer {response['token']}"}
+        record = db_state.auth_users_memory["legacy@example.com"]
+        record.pop("workspace_preferences")
+        defaults = {"nutrition": True, "finance": True, "habits": True}
+        self.assertEqual(self.client.get("/api/auth/me", headers=headers).get_json()["user"]["workspace_preferences"], defaults)
+        login = self.client.post("/api/auth/login", json={"email": "legacy@example.com", "password": "password123"})
+        self.assertEqual(login.get_json()["user"]["workspace_preferences"], defaults)
+        response = self.client.put("/api/user/workspaces/finance", headers=headers, json={"enabled": False})
+        self.assertEqual(response.get_json()["workspace_preferences"], {**defaults, "finance": False})
 
     def test_duplicate_registration_is_rejected(self):
         payload = {"email": "user@example.com", "password": "password123"}
