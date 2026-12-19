@@ -32,6 +32,11 @@ ACCOUNT_DELETION_STALE_AFTER = timedelta(minutes=10)
 WORKSPACE_IDS = ('nutrition', 'finance', 'habits')
 
 
+def new_workspace_preferences():
+    """Initial visibility for newly registered accounts, not legacy records."""
+    return {key: key == 'nutrition' for key in WORKSPACE_IDS}
+
+
 def workspace_preferences(data):
     stored = data.get('workspace_preferences')
     if not isinstance(stored, dict):
@@ -209,6 +214,7 @@ def create_user_record(email, password_hash, account_id):
                 "created_at": firestore.SERVER_TIMESTAMP,
                 "ai_provider": selection["provider"],
                 "ai_model": selection["model"],
+                "workspace_preferences": new_workspace_preferences(),
             })
             logger.info("User stored in Firestore", extra={
                 "operation": "create_user_record",
@@ -236,6 +242,7 @@ def create_user_record(email, password_hash, account_id):
             ACCOUNT_ID_FIELD: account_id,
             "ai_provider": selection["provider"],
             "ai_model": selection["model"],
+            "workspace_preferences": new_workspace_preferences(),
         }
         return True, None
 
