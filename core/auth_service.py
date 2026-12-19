@@ -12,7 +12,7 @@ from services.firebase_service import (
     initialize_firebase,
 )
 from services.logging_service import logger
-from services.firebase.users import workspace_preferences
+from services.firebase.users import new_workspace_preferences, workspace_preferences
 
 initialize_firebase()
 
@@ -96,7 +96,7 @@ def register_user(email, password):
         "email": email_norm,
         "account_id": account_id,
         "token": token,
-        "workspace_preferences": workspace_preferences({}),
+        "workspace_preferences": new_workspace_preferences(),
     }, None, None
 
 

@@ -91,4 +91,4 @@ Shared architecture and detailed operational documentation belong in [Atlas Docs
 
 ### Workspace preferences
 
-Account profile responses (`register`, `login`, `me`) include `workspace_preferences` for `nutrition`, `finance` and `habits`. Missing settings default to enabled. `PUT /api/user/workspaces/<workspace>` with `{"enabled": false}` updates one setting on the authenticated account and returns the complete map. These are display preferences only; data and API access are unchanged.
+Account profile responses (`register`, `login`, `me`) include `workspace_preferences` for `nutrition`, `finance` and `habits`. New accounts are created with Nutrition enabled and Finance and Habits disabled; users can enable them in Nyx Account → Workspaces. Missing settings on existing accounts still default to enabled. `PUT /api/user/workspaces/<workspace>` with `{"enabled": false}` updates one setting on the authenticated account and returns the complete map. These are display preferences only; data and API access are unchanged.
