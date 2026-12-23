@@ -1,0 +1,100 @@
+[
+  {
+    "id": "openai",
+    "name": "OpenAI",
+    "models": [
+      {
+        "id": "gpt-6.2-sol",
+        "name": "GPT-6.2 Sol",
+        "description": "A general-purpose model for meals and finance."
+      },
+      {
+        "id": "gpt-6.2-astra",
+        "name": "GPT-6.2 Astra",
+        "description": "For complex reasoning and analysis."
+      },
+      {
+        "id": "gpt-6-luna",
+        "name": "GPT-6 Luna",
+        "description": "For straightforward requests at lower cost."
+      },
+      {
+        "id": "gpt-5.6-sol",
+        "name": "GPT-5.6 Sol",
+        "description": "OpenAI's most capable model for complex meal analysis."
+      },
+      {
+        "id": "gpt-5.6-terra",
+        "name": "GPT-5.6 Terra",
+        "description": "A balanced OpenAI model for everyday nutrition requests."
+      },
+      {
+        "id": "gpt-5.6-luna",
+        "name": "GPT-5.6 Luna",
+        "description": "A fast OpenAI model for straightforward nutrition requests."
+      }
+    ]
+  },
+  {
+    "id": "mistral",
+    "name": "Mistral AI",
+    "models": [
+      {
+        "id": "mistral-large-4-0",
+        "name": "Mistral Large 4",
+        "description": "A general-purpose model with structured outputs and tool support."
+      },
+      {
+        "id": "mistral-small-2603",
+        "name": "Mistral Small 4",
+        "description": "Mistral's fast default model for everyday nutrition requests."
+      },
+      {
+        "id": "mistral-large-2512",
+        "name": "Mistral Large 3",
+        "description": "A strong general-purpose Mistral model for quality and value."
+      },
+      {
+        "id": "mistral-medium-3-5",
+        "name": "Mistral Medium 3.5",
+        "description": "Mistral's premium frontier model for demanding analysis."
+      }
+    ]
+  },
+  {
+    "id": "anthropic",
+    "name": "Claude (Anthropic)",
+    "models": [
+      {
+        "id": "claude-sonnet-5-5",
+        "name": "Claude Sonnet 5.5",
+        "description": "For everyday analysis and tool use."
+      },
+      {
+        "id": "claude-opus-5-5",
+        "name": "Claude Opus 5.5",
+        "description": "For more demanding analysis."
+      },
+      {
+        "id": "claude-haiku-5-5",
+        "name": "Claude Haiku 5.5",
+        "description": "For straightforward requests."
+      },
+      {
+        "id": "claude-sonnet-5",
+        "name": "Claude Sonnet 5",
+        "description": "Anthropic's balanced default model for nutrition requests."
+      },
+      {
+        "id": "claude-opus-5",
+        "name": "Claude Opus 5",
+        "description": "Anthropic's most capable model for complex meal analysis."
+      },
+      {
+        "id": "claude-haiku-4-5-20251001",
+        "name": "Claude Haiku 4.5",
+        "description": "Anthropic's fastest model for straightforward nutrition requests."
+      }
+    ]
+  }
+]

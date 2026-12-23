@@ -144,3 +144,8 @@ logs/
 Thumbs.db
 /logs
 /.local-demo/
+/.go-toolchain/
+/.go-modcache/
+/.go-cache/
+/janus
+/janus.exe

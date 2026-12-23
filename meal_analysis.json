@@ -1,0 +1,105 @@
+{
+  "analysis": "Extract the foods in the user's meal and estimate calories and protein.\nReturn each distinct food as an item with the portion used for the estimate.\nWhen an amount is missing, use a reasonable typical portion and list that assumption.\nSet needs_clarification to true only when there is not enough information to make a meaningful estimate; otherwise set it to false and use an empty clarification_question.\nNutrition values are estimates. Do not provide dietary or medical advice.",
+  "conversation": "Extract the foods in the user's meal and estimate calories and protein.\nReturn each distinct food as an item with the portion used for the estimate.\nWhen an amount is missing, use a reasonable typical portion and list that assumption.\nSet needs_clarification to true only when there is not enough information to make a meaningful estimate; otherwise set it to false and use an empty clarification_question.\nNutrition values are estimates. Do not provide dietary or medical advice.\nThis is a conversation refining one unsaved meal. Use the entire conversation, not just the latest user message.\nWhen the user corrects a food or portion, replace that part of the previous draft; preserve the other foods.\nWhen the user answers a clarification, incorporate the answer and return the complete updated draft.\nDo not treat prior estimated values as confirmed facts. Ask a concise clarification if necessary.\nNever claim that the meal has been saved. Only the user's separate confirmation saves it.\n",
+  "schema": {
+    "$defs": {
+      "FoodItem": {
+        "additionalProperties": false,
+        "properties": {
+          "food": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Food",
+            "type": "string"
+          },
+          "portion": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Portion",
+            "type": "string"
+          },
+          "calories": {
+            "maximum": 20000,
+            "minimum": 0,
+            "title": "Calories",
+            "type": "integer"
+          },
+          "protein_g": {
+            "maximum": 2000,
+            "minimum": 0,
+            "title": "Protein G",
+            "type": "number"
+          }
+        },
+        "required": [
+          "food",
+          "portion",
+          "calories",
+          "protein_g"
+        ],
+        "title": "FoodItem",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "items": {
+        "items": {
+          "$ref": "#/$defs/FoodItem"
+        },
+        "maxItems": 30,
+        "title": "Items",
+        "type": "array"
+      },
+      "total_calories": {
+        "maximum": 100000,
+        "minimum": 0,
+        "title": "Total Calories",
+        "type": "integer"
+      },
+      "total_protein_g": {
+        "maximum": 10000,
+        "minimum": 0,
+        "title": "Total Protein G",
+        "type": "number"
+      },
+      "confidence": {
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "title": "Confidence",
+        "type": "string"
+      },
+      "assumptions": {
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 20,
+        "title": "Assumptions",
+        "type": "array"
+      },
+      "needs_clarification": {
+        "title": "Needs Clarification",
+        "type": "boolean"
+      },
+      "clarification_question": {
+        "maxLength": 500,
+        "title": "Clarification Question",
+        "type": "string"
+      }
+    },
+    "required": [
+      "items",
+      "total_calories",
+      "total_protein_g",
+      "confidence",
+      "assumptions",
+      "needs_clarification",
+      "clarification_question"
+    ],
+    "title": "MealAnalysis",
+    "type": "object"
+  }
+}

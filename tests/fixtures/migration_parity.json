@@ -1,0 +1,1454 @@
+{
+  "demo_date": "2026-11-24",
+  "ported_account": {
+    "hashes": [
+      "scrypt:32768:8:1$K823F5LMIMWbaD4u$a83a45a00034a689729081514ed0b16084903a73546e7aeee3bb4a709a54e358c0b57f98100a8ab4aa654a1fa55bb4b4fef50fb8f90cf16c68f1eed77285af11",
+      "pbkdf2:sha256:600000$f7ij5mjr60y2kDuy$75dfb3c92460facc79580616105e9eef0a887fb1a4a1e49c185981c9bc0351cc"
+    ],
+    "password": "synthetic-password-for-migration",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJsZWdhY3lAZXhhbXBsZS50ZXN0IiwiYWNjb3VudF9pZCI6ImxlZ2FjeS1nZW5lcmF0aW9uIiwiaWF0IjoxNzk1NTIxNjAwLCJleHAiOjE3OTYxMjY0MDB9.qmbMz0eQpPjetBHSuOKfULnF9imkutQqCnro9kODrSU"
+  },
+  "reports": {
+    "cashflow?period=all": {
+      "cashflow": [
+        {
+          "month": "2026-06",
+          "net": "1371.50"
+        },
+        {
+          "month": "2026-07",
+          "net": "-677.70"
+        },
+        {
+          "month": "2026-08",
+          "net": "446.00"
+        },
+        {
+          "month": "2026-09",
+          "net": "2305.25"
+        },
+        {
+          "month": "2026-10",
+          "net": "-768.25"
+        },
+        {
+          "month": "2026-11",
+          "net": "1354.50"
+        }
+      ],
+      "period": {
+        "end": null,
+        "start": null
+      },
+      "status": "success"
+    },
+    "cashflow?period=all&by=breakdown": {
+      "cashflow": [
+        {
+          "items": [
+            {
+              "amount_eur": "-187.50",
+              "category": "Dining",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-468.20",
+              "category": "Groceries",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-1200.00",
+              "category": "Housing",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-650.00",
+              "category": "Living costs",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-142.80",
+              "category": "Utilities",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "4000.00",
+              "category": "Salary",
+              "type": "Income"
+            },
+            {
+              "amount_eur": "20.00",
+              "category": "Shopping",
+              "type": "Refund"
+            }
+          ],
+          "month": "2026-06"
+        },
+        {
+          "items": [
+            {
+              "amount_eur": "-246.80",
+              "category": "Dining",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-512.40",
+              "category": "Groceries",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-1200.00",
+              "category": "Housing",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-650.00",
+              "category": "Living costs",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-1900.00",
+              "category": "Travel",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-168.50",
+              "category": "Utilities",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "4000.00",
+              "category": "Salary",
+              "type": "Income"
+            }
+          ],
+          "month": "2026-07"
+        },
+        {
+          "items": [
+            {
+              "amount_eur": "-165.25",
+              "category": "Dining",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-436.85",
+              "category": "Groceries",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-1200.00",
+              "category": "Housing",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-650.00",
+              "category": "Living costs",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-990.00",
+              "category": "Transport",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-156.90",
+              "category": "Utilities",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "4000.00",
+              "category": "Salary",
+              "type": "Income"
+            },
+            {
+              "amount_eur": "45.00",
+              "category": "Shopping",
+              "type": "Refund"
+            }
+          ],
+          "month": "2026-08"
+        },
+        {
+          "items": [
+            {
+              "amount_eur": "-228.75",
+              "category": "Dining",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-494.60",
+              "category": "Groceries",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-1200.00",
+              "category": "Housing",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-650.00",
+              "category": "Living costs",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-121.40",
+              "category": "Utilities",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "750.00",
+              "category": "Bonus",
+              "type": "Income"
+            },
+            {
+              "amount_eur": "4250.00",
+              "category": "Salary",
+              "type": "Income"
+            }
+          ],
+          "month": "2026-09"
+        },
+        {
+          "items": [
+            {
+              "amount_eur": "-192.35",
+              "category": "Dining",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-458.30",
+              "category": "Groceries",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-2100.00",
+              "category": "Home",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-1200.00",
+              "category": "Housing",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-650.00",
+              "category": "Living costs",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-182.60",
+              "category": "Utilities",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "4000.00",
+              "category": "Salary",
+              "type": "Income"
+            },
+            {
+              "amount_eur": "15.00",
+              "category": "Shopping",
+              "type": "Refund"
+            }
+          ],
+          "month": "2026-10"
+        },
+        {
+          "items": [
+            {
+              "amount_eur": "-204.85",
+              "category": "Dining",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-476.45",
+              "category": "Groceries",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-1200.00",
+              "category": "Housing",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-650.00",
+              "category": "Living costs",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "-149.20",
+              "category": "Utilities",
+              "type": "Expense"
+            },
+            {
+              "amount_eur": "4000.00",
+              "category": "Salary",
+              "type": "Income"
+            },
+            {
+              "amount_eur": "35.00",
+              "category": "Shopping",
+              "type": "Refund"
+            }
+          ],
+          "month": "2026-11"
+        }
+      ],
+      "period": {
+        "end": null,
+        "start": null
+      },
+      "status": "success"
+    },
+    "cashflow?period=all&by=category": {
+      "cashflow": [
+        {
+          "categories": {
+            "Dining": "-187.50",
+            "Groceries": "-468.20",
+            "Housing": "-1200.00",
+            "Living costs": "-650.00",
+            "Salary": "4000.00",
+            "Shopping": "20.00",
+            "Utilities": "-142.80"
+          },
+          "month": "2026-06"
+        },
+        {
+          "categories": {
+            "Dining": "-246.80",
+            "Groceries": "-512.40",
+            "Housing": "-1200.00",
+            "Living costs": "-650.00",
+            "Salary": "4000.00",
+            "Travel": "-1900.00",
+            "Utilities": "-168.50"
+          },
+          "month": "2026-07"
+        },
+        {
+          "categories": {
+            "Dining": "-165.25",
+            "Groceries": "-436.85",
+            "Housing": "-1200.00",
+            "Living costs": "-650.00",
+            "Salary": "4000.00",
+            "Shopping": "45.00",
+            "Transport": "-990.00",
+            "Utilities": "-156.90"
+          },
+          "month": "2026-08"
+        },
+        {
+          "categories": {
+            "Bonus": "750.00",
+            "Dining": "-228.75",
+            "Groceries": "-494.60",
+            "Housing": "-1200.00",
+            "Living costs": "-650.00",
+            "Salary": "4250.00",
+            "Utilities": "-121.40"
+          },
+          "month": "2026-09"
+        },
+        {
+          "categories": {
+            "Dining": "-192.35",
+            "Groceries": "-458.30",
+            "Home": "-2100.00",
+            "Housing": "-1200.00",
+            "Living costs": "-650.00",
+            "Salary": "4000.00",
+            "Shopping": "15.00",
+            "Utilities": "-182.60"
+          },
+          "month": "2026-10"
+        },
+        {
+          "categories": {
+            "Dining": "-204.85",
+            "Groceries": "-476.45",
+            "Housing": "-1200.00",
+            "Living costs": "-650.00",
+            "Salary": "4000.00",
+            "Shopping": "35.00",
+            "Utilities": "-149.20"
+          },
+          "month": "2026-11"
+        }
+      ],
+      "period": {
+        "end": null,
+        "start": null
+      },
+      "status": "success"
+    },
+    "categories?period=all": {
+      "categories": [
+        {
+          "count": 6,
+          "name": "Housing",
+          "total": "-7200.00"
+        },
+        {
+          "count": 6,
+          "name": "Living costs",
+          "total": "-3900.00"
+        },
+        {
+          "count": 6,
+          "name": "Groceries",
+          "total": "-2846.80"
+        },
+        {
+          "count": 1,
+          "name": "Home",
+          "total": "-2100.00"
+        },
+        {
+          "count": 1,
+          "name": "Travel",
+          "total": "-1900.00"
+        },
+        {
+          "count": 6,
+          "name": "Dining",
+          "total": "-1225.50"
+        },
+        {
+          "count": 1,
+          "name": "Transport",
+          "total": "-990.00"
+        },
+        {
+          "count": 6,
+          "name": "Utilities",
+          "total": "-921.40"
+        },
+        {
+          "count": 4,
+          "name": "Shopping",
+          "total": "115.00"
+        },
+        {
+          "count": 1,
+          "name": "Bonus",
+          "total": "750.00"
+        },
+        {
+          "count": 6,
+          "name": "Salary",
+          "total": "24250.00"
+        }
+      ],
+      "status": "success"
+    },
+    "merchants?period=all": {
+      "merchants": [
+        {
+          "count": 6,
+          "name": "Example Mortgage",
+          "total": "-7200.00"
+        },
+        {
+          "count": 6,
+          "name": "Example Services",
+          "total": "-3900.00"
+        },
+        {
+          "count": 6,
+          "name": "Example Market",
+          "total": "-2846.80"
+        },
+        {
+          "count": 1,
+          "name": "Example Appliances",
+          "total": "-2100.00"
+        },
+        {
+          "count": 1,
+          "name": "Example Travel",
+          "total": "-1900.00"
+        },
+        {
+          "count": 6,
+          "name": "Example Cafe",
+          "total": "-1225.50"
+        },
+        {
+          "count": 1,
+          "name": "Example Garage",
+          "total": "-990.00"
+        },
+        {
+          "count": 6,
+          "name": "Example Energy",
+          "total": "-921.40"
+        },
+        {
+          "count": 4,
+          "name": "Example Shop",
+          "total": "115.00"
+        },
+        {
+          "count": 7,
+          "name": "Example Employer",
+          "total": "25000.00"
+        }
+      ],
+      "status": "success"
+    },
+    "net-worth": {
+      "net_worth": {
+        "available": true,
+        "currency": "EUR",
+        "history": [
+          {
+            "assets": "411000.00",
+            "date": "2026-06-01",
+            "liabilities": "-180000.00",
+            "net": "231000.00"
+          },
+          {
+            "assets": "411200.00",
+            "date": "2026-07-01",
+            "liabilities": "-180000.00",
+            "net": "231200.00"
+          },
+          {
+            "assets": "411400.00",
+            "date": "2026-08-01",
+            "liabilities": "-180000.00",
+            "net": "231400.00"
+          },
+          {
+            "assets": "411600.00",
+            "date": "2026-09-01",
+            "liabilities": "-180000.00",
+            "net": "231600.00"
+          },
+          {
+            "assets": "411800.00",
+            "date": "2026-10-01",
+            "liabilities": "-180000.00",
+            "net": "231800.00"
+          },
+          {
+            "assets": "412000.00",
+            "date": "2026-11-01",
+            "liabilities": "-180000.00",
+            "net": "232000.00"
+          }
+        ],
+        "latest": {
+          "assets": "412000.00",
+          "date": "2026-11-01",
+          "liabilities": "-180000.00",
+          "net": "232000.00"
+        },
+        "provisional": false,
+        "warnings": []
+      },
+      "status": "success"
+    },
+    "sinking-funds": {
+      "sinking_funds": {
+        "available": false,
+        "provisional": true,
+        "reason": "Sinking fund balances require reconciled account balances; budget recognition is recorded in the ledger."
+      },
+      "status": "success"
+    },
+    "summary?period=all": {
+      "status": "success",
+      "summary": {
+        "adjusted_totals": {
+          "income": "25000.00",
+          "investment": "0.00",
+          "net": "4031.30",
+          "refunds": "115.00",
+          "rows": 44,
+          "spending": "-21083.70",
+          "transfers": "0.00"
+        },
+        "available_months": [
+          "2026-06",
+          "2026-07",
+          "2026-08",
+          "2026-09",
+          "2026-10",
+          "2026-11"
+        ],
+        "currency": "EUR",
+        "excluded_invalid_count": 12,
+        "gaps": [],
+        "period": {
+          "end": null,
+          "start": null
+        },
+        "provisional": true,
+        "receipt_conflicts": [],
+        "reconciliation_bridge": {
+          "income": "0.00",
+          "net": "0.00",
+          "refunds": "0.00",
+          "spending": "0.00"
+        },
+        "review_count": 12,
+        "sheet_totals": {
+          "income": "25000.00",
+          "investment": "0.00",
+          "net": "4031.30",
+          "refunds": "115.00",
+          "rows": 44,
+          "spending": "-21083.70",
+          "transfers": "0.00"
+        }
+      }
+    },
+    "summary?start=2026-04&end=2026-11": {
+      "status": "success",
+      "summary": {
+        "adjusted_totals": {
+          "income": "25000.00",
+          "investment": "0.00",
+          "net": "4031.30",
+          "refunds": "115.00",
+          "rows": 44,
+          "spending": "-21083.70",
+          "transfers": "0.00"
+        },
+        "available_months": [
+          "2026-06",
+          "2026-07",
+          "2026-08",
+          "2026-09",
+          "2026-10",
+          "2026-11"
+        ],
+        "currency": "EUR",
+        "excluded_invalid_count": 12,
+        "gaps": [
+          "2026-04",
+          "2026-05"
+        ],
+        "period": {
+          "end": "2026-11",
+          "start": "2026-04"
+        },
+        "provisional": true,
+        "receipt_conflicts": [],
+        "reconciliation_bridge": {
+          "income": "0.00",
+          "net": "0.00",
+          "refunds": "0.00",
+          "spending": "0.00"
+        },
+        "review_count": 12,
+        "sheet_totals": {
+          "income": "25000.00",
+          "investment": "0.00",
+          "net": "4031.30",
+          "refunds": "115.00",
+          "rows": 44,
+          "spending": "-21083.70",
+          "transfers": "0.00"
+        }
+      }
+    },
+    "transactions?period=all&merchant=Example%20Market": {
+      "period": {
+        "end": null,
+        "start": null
+      },
+      "status": "success",
+      "total": 6,
+      "transactions": [
+        {
+          "account": "REVOLUT",
+          "amount_eur": "-468.20",
+          "balance_eur": null,
+          "category": "Groceries",
+          "date": "2026-06-01",
+          "derived": {
+            "action": null,
+            "action_value": "",
+            "applied_rules": [],
+            "category": "Groceries",
+            "effective_budget_amount_eur": "-468.20",
+            "excluded": false,
+            "exclusion_reason": null,
+            "investment_amount_eur": "0.00",
+            "review": false,
+            "rule_id": null,
+            "source": "ledger",
+            "transfer_amount_eur": "0.00",
+            "type": "Expense",
+            "warnings": []
+          },
+          "description": "Grocery shopping",
+          "fee_eur": "0",
+          "include_provisional_totals": "YES",
+          "merchant": "Example Market",
+          "month": "2026-06",
+          "notes": "Invented local demo data",
+          "receipt_group_id": null,
+          "review_status": "Imported",
+          "row": 4,
+          "source_references": "synthetic fixture",
+          "spending_class": "Demo",
+          "transaction_id": "DEMO-202606-2",
+          "type": "Expense"
+        },
+        {
+          "account": "REVOLUT",
+          "amount_eur": "-512.40",
+          "balance_eur": null,
+          "category": "Groceries",
+          "date": "2026-07-01",
+          "derived": {
+            "action": null,
+            "action_value": "",
+            "applied_rules": [],
+            "category": "Groceries",
+            "effective_budget_amount_eur": "-512.40",
+            "excluded": false,
+            "exclusion_reason": null,
+            "investment_amount_eur": "0.00",
+            "review": false,
+            "rule_id": null,
+            "source": "ledger",
+            "transfer_amount_eur": "0.00",
+            "type": "Expense",
+            "warnings": []
+          },
+          "description": "Grocery shopping",
+          "fee_eur": "0",
+          "include_provisional_totals": "YES",
+          "merchant": "Example Market",
+          "month": "2026-07",
+          "notes": "Invented local demo data",
+          "receipt_group_id": null,
+          "review_status": "Imported",
+          "row": 13,
+          "source_references": "synthetic fixture",
+          "spending_class": "Demo",
+          "transaction_id": "DEMO-202607-2",
+          "type": "Expense"
+        },
+        {
+          "account": "REVOLUT",
+          "amount_eur": "-436.85",
+          "balance_eur": null,
+          "category": "Groceries",
+          "date": "2026-08-01",
+          "derived": {
+            "action": null,
+            "action_value": "",
+            "applied_rules": [],
+            "category": "Groceries",
+            "effective_budget_amount_eur": "-436.85",
+            "excluded": false,
+            "exclusion_reason": null,
+            "investment_amount_eur": "0.00",
+            "review": false,
+            "rule_id": null,
+            "source": "ledger",
+            "transfer_amount_eur": "0.00",
+            "type": "Expense",
+            "warnings": []
+          },
+          "description": "Grocery shopping",
+          "fee_eur": "0",
+          "include_provisional_totals": "YES",
+          "merchant": "Example Market",
+          "month": "2026-08",
+          "notes": "Invented local demo data",
+          "receipt_group_id": null,
+          "review_status": "Imported",
+          "row": 22,
+          "source_references": "synthetic fixture",
+          "spending_class": "Demo",
+          "transaction_id": "DEMO-202608-2",
+          "type": "Expense"
+        },
+        {
+          "account": "REVOLUT",
+          "amount_eur": "-494.60",
+          "balance_eur": null,
+          "category": "Groceries",
+          "date": "2026-09-01",
+          "derived": {
+            "action": null,
+            "action_value": "",
+            "applied_rules": [],
+            "category": "Groceries",
+            "effective_budget_amount_eur": "-494.60",
+            "excluded": false,
+            "exclusion_reason": null,
+            "investment_amount_eur": "0.00",
+            "review": false,
+            "rule_id": null,
+            "source": "ledger",
+            "transfer_amount_eur": "0.00",
+            "type": "Expense",
+            "warnings": []
+          },
+          "description": "Grocery shopping",
+          "fee_eur": "0",
+          "include_provisional_totals": "YES",
+          "merchant": "Example Market",
+          "month": "2026-09",
+          "notes": "Invented local demo data",
+          "receipt_group_id": null,
+          "review_status": "Imported",
+          "row": 32,
+          "source_references": "synthetic fixture",
+          "spending_class": "Demo",
+          "transaction_id": "DEMO-202609-2",
+          "type": "Expense"
+        },
+        {
+          "account": "REVOLUT",
+          "amount_eur": "-458.30",
+          "balance_eur": null,
+          "category": "Groceries",
+          "date": "2026-10-01",
+          "derived": {
+            "action": null,
+            "action_value": "",
+            "applied_rules": [],
+            "category": "Groceries",
+            "effective_budget_amount_eur": "-458.30",
+            "excluded": false,
+            "exclusion_reason": null,
+            "investment_amount_eur": "0.00",
+            "review": false,
+            "rule_id": null,
+            "source": "ledger",
+            "transfer_amount_eur": "0.00",
+            "type": "Expense",
+            "warnings": []
+          },
+          "description": "Grocery shopping",
+          "fee_eur": "0",
+          "include_provisional_totals": "YES",
+          "merchant": "Example Market",
+          "month": "2026-10",
+          "notes": "Invented local demo data",
+          "receipt_group_id": null,
+          "review_status": "Imported",
+          "row": 41,
+          "source_references": "synthetic fixture",
+          "spending_class": "Demo",
+          "transaction_id": "DEMO-202610-2",
+          "type": "Expense"
+        },
+        {
+          "account": "REVOLUT",
+          "amount_eur": "-476.45",
+          "balance_eur": null,
+          "category": "Groceries",
+          "date": "2026-11-01",
+          "derived": {
+            "action": null,
+            "action_value": "",
+            "applied_rules": [],
+            "category": "Groceries",
+            "effective_budget_amount_eur": "-476.45",
+            "excluded": false,
+            "exclusion_reason": null,
+            "investment_amount_eur": "0.00",
+            "review": false,
+            "rule_id": null,
+            "source": "ledger",
+            "transfer_amount_eur": "0.00",
+            "type": "Expense",
+            "warnings": []
+          },
+          "description": "Grocery shopping",
+          "fee_eur": "0",
+          "include_provisional_totals": "YES",
+          "merchant": "Example Market",
+          "month": "2026-11",
+          "notes": "Invented local demo data",
+          "receipt_group_id": null,
+          "review_status": "Imported",
+          "row": 51,
+          "source_references": "synthetic fixture",
+          "spending_class": "Demo",
+          "transaction_id": "DEMO-202611-2",
+          "type": "Expense"
+        }
+      ]
+    },
+    "transactions?period=all&sort=amount_eur&limit=5": {
+      "period": {
+        "end": null,
+        "start": null
+      },
+      "status": "success",
+      "total": 56,
+      "transactions": [
+        {
+          "account": "BOI",
+          "amount_eur": "-1200.00",
+          "balance_eur": null,
+          "category": "Housing",
+          "date": "2026-06-01",
+          "derived": {
+            "action": null,
+            "action_value": "",
+            "applied_rules": [],
+            "category": "Housing",
+            "effective_budget_amount_eur": "-1200.00",
+            "excluded": false,
+            "exclusion_reason": null,
+            "investment_amount_eur": "0.00",
+            "review": false,
+            "rule_id": null,
+            "source": "ledger",
+            "transfer_amount_eur": "0.00",
+            "type": "Expense",
+            "warnings": []
+          },
+          "description": "Mortgage payment",
+          "fee_eur": "0",
+          "include_provisional_totals": "YES",
+          "merchant": "Example Mortgage",
+          "month": "2026-06",
+          "notes": "Invented local demo data",
+          "receipt_group_id": null,
+          "review_status": "Imported",
+          "row": 3,
+          "source_references": "synthetic fixture",
+          "spending_class": "Demo",
+          "transaction_id": "DEMO-202606-1",
+          "type": "Expense"
+        },
+        {
+          "account": "BOI",
+          "amount_eur": "-1200.00",
+          "balance_eur": null,
+          "category": "Housing",
+          "date": "2026-07-01",
+          "derived": {
+            "action": null,
+            "action_value": "",
+            "applied_rules": [],
+            "category": "Housing",
+            "effective_budget_amount_eur": "-1200.00",
+            "excluded": false,
+            "exclusion_reason": null,
+            "investment_amount_eur": "0.00",
+            "review": false,
+            "rule_id": null,
+            "source": "ledger",
+            "transfer_amount_eur": "0.00",
+            "type": "Expense",
+            "warnings": []
+          },
+          "description": "Mortgage payment",
+          "fee_eur": "0",
+          "include_provisional_totals": "YES",
+          "merchant": "Example Mortgage",
+          "month": "2026-07",
+          "notes": "Invented local demo data",
+          "receipt_group_id": null,
+          "review_status": "Imported",
+          "row": 12,
+          "source_references": "synthetic fixture",
+          "spending_class": "Demo",
+          "transaction_id": "DEMO-202607-1",
+          "type": "Expense"
+        },
+        {
+          "account": "BOI",
+          "amount_eur": "-1200.00",
+          "balance_eur": null,
+          "category": "Housing",
+          "date": "2026-08-01",
+          "derived": {
+            "action": null,
+            "action_value": "",
+            "applied_rules": [],
+            "category": "Housing",
+            "effective_budget_amount_eur": "-1200.00",
+            "excluded": false,
+            "exclusion_reason": null,
+            "investment_amount_eur": "0.00",
+            "review": false,
+            "rule_id": null,
+            "source": "ledger",
+            "transfer_amount_eur": "0.00",
+            "type": "Expense",
+            "warnings": []
+          },
+          "description": "Mortgage payment",
+          "fee_eur": "0",
+          "include_provisional_totals": "YES",
+          "merchant": "Example Mortgage",
+          "month": "2026-08",
+          "notes": "Invented local demo data",
+          "receipt_group_id": null,
+          "review_status": "Imported",
+          "row": 21,
+          "source_references": "synthetic fixture",
+          "spending_class": "Demo",
+          "transaction_id": "DEMO-202608-1",
+          "type": "Expense"
+        },
+        {
+          "account": "BOI",
+          "amount_eur": "-1200.00",
+          "balance_eur": null,
+          "category": "Housing",
+          "date": "2026-09-01",
+          "derived": {
+            "action": null,
+            "action_value": "",
+            "applied_rules": [],
+            "category": "Housing",
+            "effective_budget_amount_eur": "-1200.00",
+            "excluded": false,
+            "exclusion_reason": null,
+            "investment_amount_eur": "0.00",
+            "review": false,
+            "rule_id": null,
+            "source": "ledger",
+            "transfer_amount_eur": "0.00",
+            "type": "Expense",
+            "warnings": []
+          },
+          "description": "Mortgage payment",
+          "fee_eur": "0",
+          "include_provisional_totals": "YES",
+          "merchant": "Example Mortgage",
+          "month": "2026-09",
+          "notes": "Invented local demo data",
+          "receipt_group_id": null,
+          "review_status": "Imported",
+          "row": 31,
+          "source_references": "synthetic fixture",
+          "spending_class": "Demo",
+          "transaction_id": "DEMO-202609-1",
+          "type": "Expense"
+        },
+        {
+          "account": "BOI",
+          "amount_eur": "-1200.00",
+          "balance_eur": null,
+          "category": "Housing",
+          "date": "2026-10-01",
+          "derived": {
+            "action": null,
+            "action_value": "",
+            "applied_rules": [],
+            "category": "Housing",
+            "effective_budget_amount_eur": "-1200.00",
+            "excluded": false,
+            "exclusion_reason": null,
+            "investment_amount_eur": "0.00",
+            "review": false,
+            "rule_id": null,
+            "source": "ledger",
+            "transfer_amount_eur": "0.00",
+            "type": "Expense",
+            "warnings": []
+          },
+          "description": "Mortgage payment",
+          "fee_eur": "0",
+          "include_provisional_totals": "YES",
+          "merchant": "Example Mortgage",
+          "month": "2026-10",
+          "notes": "Invented local demo data",
+          "receipt_group_id": null,
+          "review_status": "Imported",
+          "row": 40,
+          "source_references": "synthetic fixture",
+          "spending_class": "Demo",
+          "transaction_id": "DEMO-202610-1",
+          "type": "Expense"
+        }
+      ]
+    },
+    "trends?period=all": {
+      "status": "success",
+      "trends": [
+        {
+          "income": "4000.00",
+          "month": "2026-06",
+          "net": "1371.50",
+          "refunds": "20.00",
+          "spending": "-2648.50"
+        },
+        {
+          "income": "4000.00",
+          "month": "2026-07",
+          "net": "-677.70",
+          "refunds": "0.00",
+          "spending": "-4677.70"
+        },
+        {
+          "income": "4000.00",
+          "month": "2026-08",
+          "net": "446.00",
+          "refunds": "45.00",
+          "spending": "-3599.00"
+        },
+        {
+          "income": "5000.00",
+          "month": "2026-09",
+          "net": "2305.25",
+          "refunds": "0.00",
+          "spending": "-2694.75"
+        },
+        {
+          "income": "4000.00",
+          "month": "2026-10",
+          "net": "-768.25",
+          "refunds": "15.00",
+          "spending": "-4783.25"
+        },
+        {
+          "income": "4000.00",
+          "month": "2026-11",
+          "net": "1354.50",
+          "refunds": "35.00",
+          "spending": "-2680.50"
+        }
+      ]
+    }
+  },
+  "rule_preview": {
+    "conflicts": [],
+    "results": [
+      {
+        "derived": {
+          "action": "set_category",
+          "action_value": "Health",
+          "applied_rules": [
+            {
+              "action": "set_category",
+              "action_value": "Health",
+              "rule_id": "C1"
+            }
+          ],
+          "category": "Health",
+          "effective_budget_amount_eur": "-3.20",
+          "excluded": false,
+          "exclusion_reason": null,
+          "investment_amount_eur": "0.00",
+          "review": false,
+          "rule_id": "C1",
+          "transfer_amount_eur": "0.00",
+          "type": "Expense",
+          "warnings": []
+        },
+        "index": 0,
+        "matches": [
+          {
+            "action": "set_category",
+            "action_value": "Health",
+            "priority": 1,
+            "rule_id": "C1"
+          }
+        ],
+        "outcome": {
+          "action": "set_category",
+          "action_value": "Health",
+          "rule_id": "C1"
+        }
+      },
+      {
+        "derived": {
+          "action": "exclude",
+          "action_value": "",
+          "applied_rules": [
+            {
+              "action": "exclude",
+              "action_value": "",
+              "rule_id": "E1"
+            }
+          ],
+          "category": "Other",
+          "effective_budget_amount_eur": "0.00",
+          "excluded": true,
+          "exclusion_reason": "rule_exclusion",
+          "investment_amount_eur": "0.00",
+          "review": false,
+          "rule_id": "E1",
+          "transfer_amount_eur": "0.00",
+          "type": "Expense",
+          "warnings": []
+        },
+        "index": 1,
+        "matches": [
+          {
+            "action": "exclude",
+            "action_value": "",
+            "priority": 2,
+            "rule_id": "E1"
+          },
+          {
+            "action": "set_category",
+            "action_value": "Health",
+            "priority": 1,
+            "rule_id": "C1"
+          }
+        ],
+        "outcome": {
+          "action": "exclude",
+          "action_value": "",
+          "rule_id": "E1"
+        }
+      },
+      {
+        "derived": {
+          "action": null,
+          "action_value": "",
+          "applied_rules": [],
+          "category": "Other",
+          "effective_budget_amount_eur": "0.00",
+          "excluded": true,
+          "exclusion_reason": "conflicting_transaction_id",
+          "investment_amount_eur": "0.00",
+          "review": true,
+          "rule_id": null,
+          "transfer_amount_eur": "0.00",
+          "type": "Expense",
+          "warnings": []
+        },
+        "index": 2,
+        "matches": [
+          {
+            "action": "set_category",
+            "action_value": "Health",
+            "priority": 1,
+            "rule_id": "C1"
+          }
+        ],
+        "outcome": null
+      },
+      {
+        "derived": {
+          "action": null,
+          "action_value": "",
+          "applied_rules": [],
+          "category": "Other",
+          "effective_budget_amount_eur": "0.00",
+          "excluded": true,
+          "exclusion_reason": "conflicting_transaction_id",
+          "investment_amount_eur": "0.00",
+          "review": true,
+          "rule_id": null,
+          "transfer_amount_eur": "0.00",
+          "type": "Expense",
+          "warnings": []
+        },
+        "index": 3,
+        "matches": [
+          {
+            "action": "set_category",
+            "action_value": "Health",
+            "priority": 1,
+            "rule_id": "C1"
+          }
+        ],
+        "outcome": null
+      },
+      {
+        "derived": {
+          "action": null,
+          "action_value": "",
+          "applied_rules": [],
+          "category": "Other",
+          "effective_budget_amount_eur": "-80.00",
+          "excluded": false,
+          "exclusion_reason": null,
+          "investment_amount_eur": "0.00",
+          "review": false,
+          "rule_id": null,
+          "transfer_amount_eur": "0.00",
+          "type": "Expense",
+          "warnings": [
+            "source_accounting_preserved"
+          ]
+        },
+        "index": 4,
+        "matches": [
+          {
+            "action": "set_category",
+            "action_value": "Health",
+            "priority": 1,
+            "rule_id": "C1"
+          }
+        ],
+        "outcome": null
+      },
+      {
+        "derived": {
+          "action": "set_category",
+          "action_value": "Health",
+          "applied_rules": [
+            {
+              "action": "set_category",
+              "action_value": "Health",
+              "rule_id": "C1"
+            }
+          ],
+          "category": "Health",
+          "effective_budget_amount_eur": "-20.00",
+          "excluded": false,
+          "exclusion_reason": null,
+          "investment_amount_eur": "0.00",
+          "review": true,
+          "rule_id": "C1",
+          "transfer_amount_eur": "0.00",
+          "type": "Expense",
+          "warnings": [
+            "sinking_opening_balance_unverified"
+          ]
+        },
+        "index": 5,
+        "matches": [
+          {
+            "action": "set_category",
+            "action_value": "Health",
+            "priority": 1,
+            "rule_id": "C1"
+          }
+        ],
+        "outcome": {
+          "action": "set_category",
+          "action_value": "Health",
+          "rule_id": "C1"
+        }
+      },
+      {
+        "derived": {
+          "action": null,
+          "action_value": "",
+          "applied_rules": [],
+          "category": null,
+          "effective_budget_amount_eur": "0.00",
+          "excluded": true,
+          "exclusion_reason": "invalid_or_excluded_event",
+          "investment_amount_eur": "0.00",
+          "review": true,
+          "rule_id": null,
+          "transfer_amount_eur": "0.00",
+          "type": null,
+          "warnings": []
+        },
+        "index": 6,
+        "matches": [
+          {
+            "action": "exclude",
+            "action_value": "",
+            "priority": 2,
+            "rule_id": "E1"
+          }
+        ],
+        "outcome": {
+          "action": "exclude",
+          "action_value": "",
+          "rule_id": "E1"
+        }
+      }
+    ],
+    "rows": [
+      {
+        "amount_eur": "-3.20",
+        "category": "Other",
+        "date": "2026-11-01",
+        "include_provisional_totals": "YES",
+        "month": "2026-11",
+        "transaction_id": "A",
+        "type": "Expense"
+      },
+      {
+        "amount_eur": "-7",
+        "category": "Other",
+        "date": "2026-11-01",
+        "include_provisional_totals": "YES",
+        "merchant": "Hidden",
+        "month": "2026-11",
+        "transaction_id": "X",
+        "type": "Expense"
+      },
+      {
+        "amount_eur": "-2",
+        "category": "Other",
+        "date": "2026-11-01",
+        "include_provisional_totals": "YES",
+        "month": "2026-11",
+        "transaction_id": "D",
+        "type": "Expense"
+      },
+      {
+        "amount_eur": "-3",
+        "category": "Other",
+        "date": "2026-11-01",
+        "include_provisional_totals": "YES",
+        "month": "2026-11",
+        "transaction_id": "D",
+        "type": "Expense"
+      },
+      {
+        "amount_eur": "-80",
+        "category": "Other",
+        "date": "2026-11-01",
+        "event_type": "sinking_contribution_outgoing",
+        "fund_purpose": "apartment_management_fee",
+        "include_provisional_totals": "YES",
+        "month": "2026-11",
+        "transaction_id": "S",
+        "type": "Expense"
+      },
+      {
+        "amount_eur": "-100",
+        "category": "Other",
+        "date": "2026-11-02",
+        "event_type": "covered_sinking_bill",
+        "fund_purpose": "apartment_management_fee",
+        "include_provisional_totals": "YES",
+        "month": "2026-11",
+        "transaction_id": "B",
+        "type": "Expense"
+      },
+      {
+        "merchant": "Hidden"
+      }
+    ],
+    "rules": [
+      {
+        "action": "exclude",
+        "action_value": "",
+        "field": "merchant",
+        "name": "Exclude",
+        "operator": "equals",
+        "priority": 2,
+        "rule_id": "E1",
+        "scope": "janus",
+        "status": "active",
+        "type": "accounting",
+        "value": "Hidden"
+      },
+      {
+        "action": "set_category",
+        "action_value": "Health",
+        "field": "type",
+        "name": "Categories",
+        "operator": "equals",
+        "priority": 1,
+        "rule_id": "C1",
+        "scope": "janus",
+        "status": "active",
+        "type": "categorisation",
+        "value": "Expense"
+      }
+    ]
+  }
+}

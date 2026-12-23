@@ -2,7 +2,7 @@
 
 **The shared backend for personal applications and external AI integrations.**
 
-Janus is a Python/Flask REST API that owns authentication, account data, business rules and integration boundaries for Nyx and Praxis.
+Janus is a Go REST API that owns authentication, account data, business rules and integration boundaries for Nyx and Praxis.
 
 [Atlas documentation](https://github.com/DonalGeraghty/atlas-docs) · [Nyx UI](https://github.com/DonalGeraghty/nyx-ui) · [Praxis MCP](https://github.com/DonalGeraghty/praxis-mcp)
 
@@ -32,28 +32,32 @@ See [Atlas finance integration](https://github.com/DonalGeraghty/atlas-docs/blob
 
 ## Development
 
-Python 3.11 (CI version). Create and activate a virtual environment:
+Install Go 1.26.5 or later.
 
 ```bash
-pip install -r requirements.txt
-python -m unittest discover -s tests -v
+go test ./...
+go vet ./...
 ```
 
-For a credential-free synthetic demo:
+Start the credential-free synthetic demo with:
 
 ```bash
-python run_demo.py
+go run . demo
 ```
 
 In a sibling Nyx checkout, run `npm ci` and `npm run dev:demo`, then open the local demo sign-in. Demo data resets on restart and external AI/Sheets connections are disabled.
 
-For normal development, configure [`.env.example`](.env.example) securely and use Application Default Credentials when accessing Google Cloud:
+Use `go run . demo-stack --minerva ../minerva` to launch Janus and a Minerva checkout that already has its Node dependencies installed.
+
+For normal development, configure [`.env.example`](.env.example) and use Application Default Credentials to access Google Cloud.
 
 ```bash
-python app.py
+go run .
 ```
 
 Local API defaults to port 5000; the production container serves port 8080 with `/health`.
+
+Set `JANUS_STORAGE=memory` to run locally without cloud persistence. With a local Firestore emulator running, set `FIRESTORE_EMULATOR_HOST` before `go test ./...` to include the Firestore compatibility tests.
 
 ## API boundaries
 
@@ -69,23 +73,21 @@ History is inclusive and capped at 31 days; dates use Europe/Dublin. Empty days 
 
 ## Code map
 
-- `routes/` — HTTP endpoints and request handling.
-- `core/` — validation, business rules and calculations.
-- `services/` — persistence, integrations and AI providers.
-- `scripts/` — administrator and provisioning utilities.
-- `tests/` — API, accounting, security and lifecycle checks.
-
-Finance-specific code is organized under the corresponding finance directories. Use source and tests as the implementation reference.
+- `main.go`, `server.go`, and `store.go` handle startup, HTTP, and transactional storage.
+- `auth.go`, `nutrition.go`, `habits.go`, and `push.go` implement the account and wellness endpoints.
+- `finance.go`, `ledger.go`, `finance_rules.go`, `rule_preview.go`, and `finance_chat.go` implement Sheets imports, reports, rules, and read-only finance chat.
+- `ai.go` and `cloud.go` handle provider requests and KMS credentials.
+- `server_test.go` and `tests/fixtures/` cover the API surface, migration compatibility, and account lifecycle.
 
 ## Deployment
 
-[GitHub Actions](.github/workflows/deploy.yml) validates imports, runs Python tests, builds a Docker image before Google authentication, uses Workload Identity Federation, pushes to Artifact Registry and deploys to Cloud Run from main. It checks the deployed health endpoint.
+[GitHub Actions](.github/workflows/ci.yml) runs Go formatting, vet, race and Firestore emulator checks and builds the container for branch pushes and pull requests defined in the workflow. The [deployment workflow](.github/workflows/deploy.yml) waits for those checks on main before authenticating with Workload Identity Federation, pushing to Artifact Registry, deploying to Cloud Run, and checking `/health`.
 
 Actions variables: `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`.
 
 Application configuration includes `JWT_SECRET_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` and `PUSH_CRON_SECRET` as required by the workflow. Never publish actual values. Runtime IAM, APIs, KMS and the reminder scheduler are provisioned separately, not by the deployment workflow.
 
-Janus uses its dedicated runtime identity, scoped KMS access and keyless impersonation of the Sheets reader. The finance workbook must be shared Viewer and approved using the administrator scripts `scripts/setup_sheets_reader.py` and `scripts/approve_finance_workbook.py`. The legacy-named KMS keyring is retained for existing encrypted credentials; retiring a similarly named service account does not retire that keyring.
+Janus uses its dedicated runtime identity, scoped KMS access, and keyless impersonation of the Sheets reader. Set up the reader with `go run . setup-sheets-reader --project PROJECT_ID`, share the workbook as Viewer, then approve it with `go run . approve-workbook --project PROJECT_ID`. Generate VAPID values and a scheduler secret with `go run . generate-vapid-keys`. Existing password hashes, JWT claims, Firestore paths, and KMS credential versions are supported by the Go runtime.
 
 Shared architecture and detailed operational documentation belong in [Atlas Docs](https://github.com/DonalGeraghty/atlas-docs).
 
