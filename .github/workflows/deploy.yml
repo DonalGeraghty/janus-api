@@ -2,9 +2,7 @@ name: Deploy to Google Cloud Run
 
 on:
   push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+    branches: [main]
   workflow_dispatch: # Allow manual trigger
 
 env:
@@ -17,38 +15,21 @@ env:
   REPOSITORY: janus-api
 
 jobs:
+  checks:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   deploy:
+    needs: checks
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     permissions:
       contents: read
       id-token: write
     
     steps:
       - uses: actions/checkout@v4
-      
-      - name: Set up Python
-        uses: actions/setup-python@v4
-        with:
-          python-version: '3.11'
-          
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          
-      - name: Validate imports
-        run: |
-          python -c "from services.firebase_service import initialize_firebase; print('✅ Firebase service imports successful')"
-          python -c "from services.logging_service import logger; print('✅ Logging service imports successful')"
-          python -c "from core.auth_service import register_user, login_user; print('✅ Auth service imports successful')"
-          python -c "from app import app; print('✅ Flask app imports successful')"
-
-      - name: Run tests
-        env:
-          FLASK_ENV: development
-          JWT_SECRET_KEY: test-secret
-        run: python -m unittest discover -s tests -v
       
       # Build before authentication so temporary Google credentials cannot enter the image.
       - name: Build container image
@@ -77,27 +58,50 @@ jobs:
 
       # APIs, runtime IAM, KMS and the reminder scheduler are provisioned separately.
       - name: Deploy to Cloud Run
+        env:
+          JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          PUSH_CRON_SECRET: ${{ secrets.PUSH_CRON_SECRET }}
         run: |
-          gcloud run deploy ${{ env.SERVICE_NAME }} \
-            --image "${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/${{ env.SERVICE_NAME }}:${GITHUB_SHA}" \
-            --project ${{ env.PROJECT_ID }} \
-            --region ${{ env.REGION }} \
-            --service-account ${{ env.RUNTIME_SERVICE_ACCOUNT }}@${{ env.PROJECT_ID }}.iam.gserviceaccount.com \
+          : "${JWT_SECRET_KEY:?Configure the JWT_SECRET_KEY Actions secret}"
+          delimiter="$(cat /proc/sys/kernel/random/uuid)"
+          variables=(
+            "JANUS_ENV=production"
+            "GOOGLE_CLOUD_PROJECT=$PROJECT_ID"
+            "FINANCE_SHEETS_SERVICE_ACCOUNT=minerva-sheets-reader@$PROJECT_ID.iam.gserviceaccount.com"
+            "JWT_SECRET_KEY=$JWT_SECRET_KEY"
+            "OPENAI_MODEL=gpt-5.6-sol"
+            "MISTRAL_MODEL=mistral-small-2603"
+            "ANTHROPIC_MODEL=claude-sonnet-5"
+            "AI_KMS_KEY_NAME=projects/$PROJECT_ID/locations/$REGION/keyRings/$KMS_KEYRING/cryptoKeys/user-openai-keys"
+            "VAPID_PRIVATE_KEY=$VAPID_PRIVATE_KEY"
+            "VAPID_PUBLIC_KEY=$VAPID_PUBLIC_KEY"
+            "VAPID_SUBJECT=$VAPID_SUBJECT"
+            "PUSH_CRON_SECRET=$PUSH_CRON_SECRET"
+          )
+          printf -v updates '%s'"$delimiter" "${variables[@]}"
+          gcloud run deploy "$SERVICE_NAME" \
+            --image "$REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$SERVICE_NAME:$GITHUB_SHA" \
+            --project "$PROJECT_ID" \
+            --region "$REGION" \
+            --service-account "$RUNTIME_SERVICE_ACCOUNT@$PROJECT_ID.iam.gserviceaccount.com" \
             --allow-unauthenticated \
             --port 8080 \
             --memory 512Mi \
             --cpu 1 \
             --max-instances 10 \
             --timeout 300 \
-            --set-env-vars "FLASK_ENV=production,FINANCE_SHEETS_SERVICE_ACCOUNT=minerva-sheets-reader@${{ env.PROJECT_ID }}.iam.gserviceaccount.com,JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }},OPENAI_MODEL=gpt-5.6-sol,MISTRAL_MODEL=mistral-small-2603,ANTHROPIC_MODEL=claude-sonnet-5,AI_KMS_KEY_NAME=projects/${{ env.PROJECT_ID }}/locations/${{ env.REGION }}/keyRings/${{ env.KMS_KEYRING }}/cryptoKeys/user-openai-keys,VAPID_PRIVATE_KEY=${{ secrets.VAPID_PRIVATE_KEY }},VAPID_PUBLIC_KEY=${{ secrets.VAPID_PUBLIC_KEY }},VAPID_SUBJECT=${{ secrets.VAPID_SUBJECT }},PUSH_CRON_SECRET=${{ secrets.PUSH_CRON_SECRET }}"
+            --update-env-vars "^${delimiter}^${updates%$delimiter}"
             
       - name: Get service URL
         id: service-url
         run: |
-          URL=$(gcloud run services describe ${{ env.SERVICE_NAME }} --region ${{ env.REGION }} --format="value(status.url)")
-          echo "url=$URL" >> $GITHUB_OUTPUT
+          URL=$(gcloud run services describe "$SERVICE_NAME" --project "$PROJECT_ID" --region "$REGION" --format="value(status.url)")
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
           
       - name: Test deployment
-        run: |
-          echo "Testing deployed service at ${{ steps.service-url.outputs.url }}"
-          curl -f ${{ steps.service-url.outputs.url }}/health || exit 1
+        env:
+          SERVICE_URL: ${{ steps.service-url.outputs.url }}
+        run: curl --fail --show-error --max-time 30 "$SERVICE_URL/health"

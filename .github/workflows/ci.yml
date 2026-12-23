@@ -1,0 +1,40 @@
+name: Janus checks
+on:
+  push:
+    branches: [migration-go, fix/finance-correctness-phases-1-5]
+  pull_request:
+    branches: [main]
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - name: Test with Firestore
+        run: |
+          curl --fail --silent --show-error --location \
+            https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.20.2.jar \
+            --output "$RUNNER_TEMP/firestore-emulator.jar"
+          java -jar "$RUNNER_TEMP/firestore-emulator.jar" --host 127.0.0.1 --port 8789 \
+            --project_id demo-janus-migration > "$RUNNER_TEMP/firestore.log" 2>&1 &
+          emulator_pid=$!
+          trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+          if ! curl --silent --show-error --retry 20 --retry-connrefused --retry-max-time 30 \
+            http://127.0.0.1:8789 --output /dev/null; then
+            cat "$RUNNER_TEMP/firestore.log"
+            exit 1
+          fi
+          FIRESTORE_EMULATOR_HOST=127.0.0.1:8789 go test -race ./...
+      - run: docker build --tag janus-ci .

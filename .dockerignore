@@ -1,53 +1,13 @@
-# Git files
-.git
-.gitignore
-
-# Python cache
-__pycache__
-*.pyc
-*.pyo
-*.pyd
-.Python
-env
-.venv
-pip-log.txt
-pip-delete-this-directory.txt
-.tox
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.log
-.git
-.mypy_cache
-.pytest_cache
-.hypothesis
-
-# Environment files
-.env
-.env.local
-.env.*.local
-
-# IDE files
-.vscode
-.idea
-*.swp
-*.swo
-*~
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# Documentation
-README.md
-
-# Test files
-test_*.py
-*_test.py
-
-# Temporary files
-*.tmp
-*.temp
+**
+!Dockerfile
+!go.mod
+!go.sum
+!*.go
+*_test.go
+!ai_catalog.json
+!finance_agent.json
+!index.json
+!meal_analysis.json
+!core/
+core/**
+!core/habit_icons.json
