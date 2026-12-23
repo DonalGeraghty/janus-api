@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-//go:embed core/habit_icons.json
+//go:embed assets/habit_icons.json
 var habitIconJSON []byte
 
 var habitIcons = func() []string {

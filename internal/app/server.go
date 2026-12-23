@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"context"
@@ -238,7 +238,7 @@ func (s *server) account(ctx context.Context, id identity, action func(*transact
 	})
 }
 
-//go:embed index.json
+//go:embed assets/index.json
 var indexBody []byte
 
 func (s *server) routes() http.Handler {

@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"bytes"
@@ -20,7 +20,7 @@ import (
 	"unicode"
 )
 
-//go:embed ai_catalog.json
+//go:embed assets/ai_catalog.json
 var aiCatalogJSON []byte
 
 var aiCatalog = func() []object {
@@ -31,7 +31,7 @@ var aiCatalog = func() []object {
 	return catalog
 }()
 
-//go:embed meal_analysis.json
+//go:embed assets/meal_analysis.json
 var mealAnalysisJSON []byte
 
 var mealContract = func() object {

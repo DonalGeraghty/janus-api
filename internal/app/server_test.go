@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"bytes"
@@ -27,7 +27,7 @@ func testServer(db *database) *server {
 
 func fixture(t *testing.T, name string) object {
 	t.Helper()
-	raw, err := os.ReadFile("tests/fixtures/" + name + ".json")
+	raw, err := os.ReadFile("testdata/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}
