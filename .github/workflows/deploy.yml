@@ -5,6 +5,11 @@ on:
     branches: [main]
   workflow_dispatch: # Allow manual trigger
 
+# Serialize production deployments so initial signing-key provisioning cannot race.
+concurrency:
+  group: janus-production-deploy
+  cancel-in-progress: false
+
 env:
   PROJECT_ID: donal-geraghty-home
   SERVICE_NAME: janus-api
@@ -65,22 +70,39 @@ jobs:
           VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
           PUSH_CRON_SECRET: ${{ secrets.PUSH_CRON_SECRET }}
         run: |
-          : "${JWT_SECRET_KEY:?Configure the JWT_SECRET_KEY Actions secret}"
+          set -o pipefail
           delimiter="$(cat /proc/sys/kernel/random/uuid)"
           variables=(
             "JANUS_ENV=production"
             "GOOGLE_CLOUD_PROJECT=$PROJECT_ID"
             "FINANCE_SHEETS_SERVICE_ACCOUNT=minerva-sheets-reader@$PROJECT_ID.iam.gserviceaccount.com"
-            "JWT_SECRET_KEY=$JWT_SECRET_KEY"
             "OPENAI_MODEL=gpt-5.6-sol"
             "MISTRAL_MODEL=mistral-small-2603"
             "ANTHROPIC_MODEL=claude-sonnet-5"
             "AI_KMS_KEY_NAME=projects/$PROJECT_ID/locations/$REGION/keyRings/$KMS_KEYRING/cryptoKeys/user-openai-keys"
-            "VAPID_PRIVATE_KEY=$VAPID_PRIVATE_KEY"
-            "VAPID_PUBLIC_KEY=$VAPID_PUBLIC_KEY"
-            "VAPID_SUBJECT=$VAPID_SUBJECT"
-            "PUSH_CRON_SECRET=$PUSH_CRON_SECRET"
           )
+          # Prefer an explicit Actions secret, otherwise retain the existing Cloud Run
+          # value or Secret Manager reference. Bootstrap a key only if neither exists.
+          if [[ -z "$JWT_SECRET_KEY" ]]; then
+            jwt_configured="$(gcloud run services describe "$SERVICE_NAME" \
+              --project "$PROJECT_ID" --region "$REGION" --format=json |
+              python3 -c 'import json, sys; service = json.load(sys.stdin); env = service["spec"]["template"]["spec"]["containers"][0].get("env", []); print("yes" if any(e.get("name") == "JWT_SECRET_KEY" and (e.get("value") or e.get("valueFrom", {}).get("secretKeyRef")) for e in env) else "no")')"
+            if [[ "$jwt_configured" == "no" ]]; then
+              JWT_SECRET_KEY="$(openssl rand -hex 32)"
+              echo "::add-mask::$JWT_SECRET_KEY"
+              echo "Provisioning a production JWT signing key in Cloud Run."
+            fi
+          fi
+          if [[ -n "$JWT_SECRET_KEY" ]]; then
+            variables+=("JWT_SECRET_KEY=$JWT_SECRET_KEY")
+          fi
+
+          # Unconfigured Actions secrets must not erase existing runtime settings.
+          for name in VAPID_PRIVATE_KEY VAPID_PUBLIC_KEY VAPID_SUBJECT PUSH_CRON_SECRET; do
+            if [[ -n "${!name}" ]]; then
+              variables+=("$name=${!name}")
+            fi
+          done
           printf -v updates '%s'"$delimiter" "${variables[@]}"
           gcloud run deploy "$SERVICE_NAME" \
             --image "$REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$SERVICE_NAME:$GITHUB_SHA" \

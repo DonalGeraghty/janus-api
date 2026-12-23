@@ -85,7 +85,7 @@ History is inclusive and capped at 31 days; dates use Europe/Dublin. Empty days 
 
 Actions variables: `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`.
 
-Application configuration includes `JWT_SECRET_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` and `PUSH_CRON_SECRET` as required by the workflow. Never publish actual values. Runtime IAM, APIs, KMS and the reminder scheduler are provisioned separately, not by the deployment workflow.
+Production requires a nonempty `JWT_SECRET_KEY`. The deployment workflow uses the GitHub Actions secret when provided, otherwise retains the existing Cloud Run value or Secret Manager reference. For an existing service without a signing key, it provisions a random 256-bit key once in Cloud Run; existing sessions signed with the old development fallback must sign in again. For a first deployment to a new service, configure the Actions secret before running the workflow. Prefer a managed secret for long-term credential storage. The optional `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` and `PUSH_CRON_SECRET` Actions secrets update existing settings only when nonempty. Never publish actual values. Runtime IAM, APIs, KMS and the reminder scheduler are provisioned separately, not by the deployment workflow.
 
 Janus uses its dedicated runtime identity, scoped KMS access, and keyless impersonation of the Sheets reader. Set up the reader with `go run . setup-sheets-reader --project PROJECT_ID`, share the workbook as Viewer, then approve it with `go run . approve-workbook --project PROJECT_ID`. Generate VAPID values and a scheduler secret with `go run . generate-vapid-keys`. Existing password hashes, JWT claims, Firestore paths, and KMS credential versions are supported by the Go runtime.
 
