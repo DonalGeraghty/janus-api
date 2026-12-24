@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 	"unicode/utf8"
 )
 
-//go:embed finance_agent.json
+//go:embed assets/finance_agent.json
 var financeAgentJSON []byte
 
 var financeAgent = func() object {
@@ -498,7 +498,7 @@ func agentOptions(name string, args object, today time.Time) (financeQueryOption
 		}
 	}
 	options.category, options.merchant, options.kind, options.query = str(args["category"]), str(args["merchant"]), str(args["type"]), str(args["search"])
-	if options.kind != "" && options.kind != "Transfer" && budgetType[options.kind] == "" {
+	if options.kind != "" && options.kind != "Transfer" && budgetType(options.kind) == "" {
 		return options, false
 	}
 	if value, present := args["group_by"]; present {

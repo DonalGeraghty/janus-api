@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"context"
@@ -67,7 +67,7 @@ func actionValueError(rule object) string {
 	switch action {
 	case "classify":
 		kind, category, hasCategory := strings.Cut(value, ":")
-		if (budgetType[kind] == "" && kind != "Transfer") || (hasCategory && strings.TrimSpace(category) == "") {
+		if (budgetType(kind) == "" && kind != "Transfer") || (hasCategory && strings.TrimSpace(category) == "") {
 			return "classify requires Income, Expense, Refund or Transfer, optionally followed by :Category"
 		}
 	case "set_category":

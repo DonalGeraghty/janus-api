@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"encoding/json"
@@ -405,7 +405,7 @@ func finalizePreview(row object, covered decimal.Decimal) {
 					previewWarning(d, "unrecognised_release_amount")
 				}
 			}
-		case budgetType[str(d["type"])] != "":
+		case budgetType(str(d["type"])) != "":
 			effective = amount
 		}
 	}

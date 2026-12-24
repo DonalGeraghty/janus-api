@@ -42,17 +42,17 @@ go vet ./...
 Start the credential-free synthetic demo with:
 
 ```bash
-go run . demo
+go run ./cmd/janus demo
 ```
 
 In a sibling Nyx checkout, run `npm ci` and `npm run dev:demo`, then open the local demo sign-in. Demo data resets on restart and external AI/Sheets connections are disabled.
 
-Use `go run . demo-stack --minerva ../minerva` to launch Janus and a Minerva checkout that already has its Node dependencies installed.
+Use `go run ./cmd/janus demo-stack --minerva ../minerva` to launch Janus and a Minerva checkout that already has its Node dependencies installed.
 
 For normal development, configure [`.env.example`](.env.example) and use Application Default Credentials to access Google Cloud.
 
 ```bash
-go run .
+go run ./cmd/janus
 ```
 
 Local API defaults to port 5000; the production container serves port 8080 with `/health`.
@@ -73,11 +73,14 @@ History is inclusive and capped at 31 days; dates use Europe/Dublin. Empty days 
 
 ## Code map
 
-- `main.go`, `server.go`, and `store.go` handle startup, HTTP, and transactional storage.
-- `auth.go`, `nutrition.go`, `habits.go`, and `push.go` implement the account and wellness endpoints.
-- `finance.go`, `ledger.go`, `finance_rules.go`, `rule_preview.go`, and `finance_chat.go` implement Sheets imports, reports, rules, and read-only finance chat.
-- `ai.go` and `cloud.go` handle provider requests and KMS credentials.
-- `server_test.go` and `tests/fixtures/` cover the API surface, migration compatibility, and account lifecycle.
+- `cmd/janus/main.go` is the canonical CLI entry point. The small root `main.go` preserves compatibility with existing `go run .` and `go build .` callers.
+- `internal/app/` assembles the HTTP server, account access, transactional storage, provider integrations, feature handlers and CLI commands. Handlers remain together while they share the server's private state.
+- `internal/auth/` owns password hashing and legacy password verification.
+- `internal/finance/` owns deterministic authoritative-ledger classification and totals, independent of HTTP and Firestore.
+- `internal/app/assets/` keeps embedded API contracts and catalogues alongside the application; `internal/app/testdata/` holds migration fixtures.
+- Unit tests live beside their packages. `internal/app/server_test.go` covers the API, migration compatibility and account lifecycle.
+
+All packages are delivered as one Janus binary. Keep new domain logic independent of HTTP and storage where practical, and extract further packages as their dependencies become explicit.
 
 ## Deployment
 
@@ -87,7 +90,7 @@ Actions variables: `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`.
 
 Production requires a nonempty `JWT_SECRET_KEY`. The deployment workflow uses the GitHub Actions secret when provided, otherwise retains the existing Cloud Run value or Secret Manager reference. For an existing service without a signing key, it provisions a random 256-bit key once in Cloud Run; existing sessions signed with the old development fallback must sign in again. For a first deployment to a new service, configure the Actions secret before running the workflow. Prefer a managed secret for long-term credential storage. The optional `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT` and `PUSH_CRON_SECRET` Actions secrets update existing settings only when nonempty. Never publish actual values. Runtime IAM, APIs, KMS and the reminder scheduler are provisioned separately, not by the deployment workflow.
 
-Janus uses its dedicated runtime identity, scoped KMS access, and keyless impersonation of the Sheets reader. Set up the reader with `go run . setup-sheets-reader --project PROJECT_ID`, share the workbook as Viewer, then approve it with `go run . approve-workbook --project PROJECT_ID`. Generate VAPID values and a scheduler secret with `go run . generate-vapid-keys`. Existing password hashes, JWT claims, Firestore paths, and KMS credential versions are supported by the Go runtime.
+Janus uses its dedicated runtime identity, scoped KMS access, and keyless impersonation of the Sheets reader. Set up the reader with `go run ./cmd/janus setup-sheets-reader --project PROJECT_ID`, share the workbook as Viewer, then approve it with `go run ./cmd/janus approve-workbook --project PROJECT_ID`. Generate VAPID values and a scheduler secret with `go run ./cmd/janus generate-vapid-keys`. Existing password hashes, JWT claims, Firestore paths, and KMS credential versions are supported by the Go runtime.
 
 Shared architecture and detailed operational documentation belong in [Atlas Docs](https://github.com/DonalGeraghty/atlas-docs).
 
