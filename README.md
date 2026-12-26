@@ -97,3 +97,18 @@ Shared architecture and detailed operational documentation belong in [Atlas Docs
 ### Workspace preferences
 
 Account profile responses (`register`, `login`, `me`) include `workspace_preferences` for `nutrition`, `finance` and `habits`. New accounts are created with Nutrition enabled and Finance and Habits disabled; users can enable them in Nyx Account → Workspaces. Missing settings on existing accounts still default to enabled. `PUT /api/user/workspaces/<workspace>` with `{"enabled": false}` updates one setting on the authenticated account and returns the complete map. These are display preferences only; data and API access are unchanged.
+
+### Temporary meal photos
+
+The authenticated nutrition analysis and conversation endpoints accept an optional
+`attachments` array of up to three `{"type":"image","mime_type":"image/jpeg","data":"<base64>"}`
+objects (JPEG or PNG on the wire, 2 MiB and 2048 pixels per side, 9 MiB total
+request). Images are validated and normalized to JPEG in memory before forwarding
+with the selected vision-capable model. The AI settings model catalogue exposes
+`capabilities.vision`; unverified custom models cannot receive images. Text-only
+requests and structured meal responses remain unchanged. An image-only request
+uses a default meal-analysis prompt.
+
+Janus does not persist attachments, echo them, or add them to conversation history.
+Only the reviewed meal can be saved through the existing entries endpoint. Provider
+data retention policies still apply; OpenAI requests retain `store: false`.

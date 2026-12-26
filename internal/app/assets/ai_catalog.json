@@ -6,32 +6,50 @@
       {
         "id": "gpt-6.2-sol",
         "name": "GPT-6.2 Sol",
-        "description": "A general-purpose model for meals and finance."
+        "description": "A general-purpose model for meals and finance.",
+        "capabilities": {
+          "vision": true
+        }
       },
       {
         "id": "gpt-6.2-astra",
         "name": "GPT-6.2 Astra",
-        "description": "For complex reasoning and analysis."
+        "description": "For complex reasoning and analysis.",
+        "capabilities": {
+          "vision": true
+        }
       },
       {
         "id": "gpt-6-luna",
         "name": "GPT-6 Luna",
-        "description": "For straightforward requests at lower cost."
+        "description": "For straightforward requests at lower cost.",
+        "capabilities": {
+          "vision": true
+        }
       },
       {
         "id": "gpt-5.6-sol",
         "name": "GPT-5.6 Sol",
-        "description": "OpenAI's most capable model for complex meal analysis."
+        "description": "OpenAI's most capable model for complex meal analysis.",
+        "capabilities": {
+          "vision": true
+        }
       },
       {
         "id": "gpt-5.6-terra",
         "name": "GPT-5.6 Terra",
-        "description": "A balanced OpenAI model for everyday nutrition requests."
+        "description": "A balanced OpenAI model for everyday nutrition requests.",
+        "capabilities": {
+          "vision": true
+        }
       },
       {
         "id": "gpt-5.6-luna",
         "name": "GPT-5.6 Luna",
-        "description": "A fast OpenAI model for straightforward nutrition requests."
+        "description": "A fast OpenAI model for straightforward nutrition requests.",
+        "capabilities": {
+          "vision": true
+        }
       }
     ]
   },
@@ -42,22 +60,34 @@
       {
         "id": "mistral-large-4-0",
         "name": "Mistral Large 4",
-        "description": "A general-purpose model with structured outputs and tool support."
+        "description": "A general-purpose model with structured outputs and tool support.",
+        "capabilities": {
+          "vision": true
+        }
       },
       {
         "id": "mistral-small-2603",
         "name": "Mistral Small 4",
-        "description": "Mistral's fast default model for everyday nutrition requests."
+        "description": "Mistral's fast default model for everyday nutrition requests.",
+        "capabilities": {
+          "vision": true
+        }
       },
       {
         "id": "mistral-large-2512",
         "name": "Mistral Large 3",
-        "description": "A strong general-purpose Mistral model for quality and value."
+        "description": "A strong general-purpose Mistral model for quality and value.",
+        "capabilities": {
+          "vision": true
+        }
       },
       {
         "id": "mistral-medium-3-5",
         "name": "Mistral Medium 3.5",
-        "description": "Mistral's premium frontier model for demanding analysis."
+        "description": "Mistral's premium frontier model for demanding analysis.",
+        "capabilities": {
+          "vision": true
+        }
       }
     ]
   },
@@ -68,32 +98,50 @@
       {
         "id": "claude-sonnet-5-5",
         "name": "Claude Sonnet 5.5",
-        "description": "For everyday analysis and tool use."
+        "description": "For everyday analysis and tool use.",
+        "capabilities": {
+          "vision": true
+        }
       },
       {
         "id": "claude-opus-5-5",
         "name": "Claude Opus 5.5",
-        "description": "For more demanding analysis."
+        "description": "For more demanding analysis.",
+        "capabilities": {
+          "vision": true
+        }
       },
       {
         "id": "claude-haiku-5-5",
         "name": "Claude Haiku 5.5",
-        "description": "For straightforward requests."
+        "description": "For straightforward requests.",
+        "capabilities": {
+          "vision": true
+        }
       },
       {
         "id": "claude-sonnet-5",
         "name": "Claude Sonnet 5",
-        "description": "Anthropic's balanced default model for nutrition requests."
+        "description": "Anthropic's balanced default model for nutrition requests.",
+        "capabilities": {
+          "vision": true
+        }
       },
       {
         "id": "claude-opus-5",
         "name": "Claude Opus 5",
-        "description": "Anthropic's most capable model for complex meal analysis."
+        "description": "Anthropic's most capable model for complex meal analysis.",
+        "capabilities": {
+          "vision": true
+        }
       },
       {
         "id": "claude-haiku-4-5-20251001",
         "name": "Claude Haiku 4.5",
-        "description": "Anthropic's fastest model for straightforward nutrition requests."
+        "description": "Anthropic's fastest model for straightforward nutrition requests.",
+        "capabilities": {
+          "vision": true
+        }
       }
     ]
   }
