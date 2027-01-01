@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch: # Allow manual trigger
 
-# Serialize production deployments so initial signing-key provisioning cannot race.
+# Serialize production image releases.
 concurrency:
   group: janus-production-deploy
   cancel-in-progress: false
@@ -13,9 +13,6 @@ concurrency:
 env:
   PROJECT_ID: donal-geraghty-home
   SERVICE_NAME: janus-api
-  RUNTIME_SERVICE_ACCOUNT: janus-api
-  # Retained so credentials encrypted before the rename remain decryptable.
-  KMS_KEYRING: janus-gate
   REGION: europe-west1
   REPOSITORY: janus-api
 
@@ -32,10 +29,10 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       # Build before authentication so temporary Google credentials cannot enter the image.
       - name: Build container image
         run: docker build --tag "${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/${{ env.SERVICE_NAME }}:${GITHUB_SHA}" .
@@ -61,68 +58,20 @@ jobs:
           gcloud auth configure-docker "${{ env.REGION }}-docker.pkg.dev" --quiet
           docker push "${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/${{ env.SERVICE_NAME }}:${GITHUB_SHA}"
 
-      # APIs, runtime IAM, KMS and the reminder scheduler are provisioned separately.
-      - name: Deploy to Cloud Run
-        env:
-          JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
-          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
-          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
-          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
-          PUSH_CRON_SECRET: ${{ secrets.PUSH_CRON_SECRET }}
+      - name: Update the Cloud Run image
         run: |
-          set -o pipefail
-          delimiter="$(cat /proc/sys/kernel/random/uuid)"
-          variables=(
-            "JANUS_ENV=production"
-            "GOOGLE_CLOUD_PROJECT=$PROJECT_ID"
-            "FINANCE_SHEETS_SERVICE_ACCOUNT=minerva-sheets-reader@$PROJECT_ID.iam.gserviceaccount.com"
-            "OPENAI_MODEL=gpt-5.6-sol"
-            "MISTRAL_MODEL=mistral-small-2603"
-            "ANTHROPIC_MODEL=claude-sonnet-5"
-            "AI_KMS_KEY_NAME=projects/$PROJECT_ID/locations/$REGION/keyRings/$KMS_KEYRING/cryptoKeys/user-openai-keys"
-          )
-          # Prefer an explicit Actions secret, otherwise retain the existing Cloud Run
-          # value or Secret Manager reference. Bootstrap a key only if neither exists.
-          if [[ -z "$JWT_SECRET_KEY" ]]; then
-            jwt_configured="$(gcloud run services describe "$SERVICE_NAME" \
-              --project "$PROJECT_ID" --region "$REGION" --format=json |
-              python3 -c 'import json, sys; service = json.load(sys.stdin); env = service["spec"]["template"]["spec"]["containers"][0].get("env", []); print("yes" if any(e.get("name") == "JWT_SECRET_KEY" and (e.get("value") or e.get("valueFrom", {}).get("secretKeyRef")) for e in env) else "no")')"
-            if [[ "$jwt_configured" == "no" ]]; then
-              JWT_SECRET_KEY="$(openssl rand -hex 32)"
-              echo "::add-mask::$JWT_SECRET_KEY"
-              echo "Provisioning a production JWT signing key in Cloud Run."
-            fi
-          fi
-          if [[ -n "$JWT_SECRET_KEY" ]]; then
-            variables+=("JWT_SECRET_KEY=$JWT_SECRET_KEY")
-          fi
-
-          # Unconfigured Actions secrets must not erase existing runtime settings.
-          for name in VAPID_PRIVATE_KEY VAPID_PUBLIC_KEY VAPID_SUBJECT PUSH_CRON_SECRET; do
-            if [[ -n "${!name}" ]]; then
-              variables+=("$name=${!name}")
-            fi
-          done
-          printf -v updates '%s'"$delimiter" "${variables[@]}"
-          gcloud run deploy "$SERVICE_NAME" \
+          gcloud run services update "$SERVICE_NAME" \
             --image "$REGION-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$SERVICE_NAME:$GITHUB_SHA" \
             --project "$PROJECT_ID" \
             --region "$REGION" \
-            --service-account "$RUNTIME_SERVICE_ACCOUNT@$PROJECT_ID.iam.gserviceaccount.com" \
-            --allow-unauthenticated \
-            --port 8080 \
-            --memory 512Mi \
-            --cpu 1 \
-            --max-instances 10 \
-            --timeout 300 \
-            --update-env-vars "^${delimiter}^${updates%$delimiter}"
-            
+            --quiet
+
       - name: Get service URL
         id: service-url
         run: |
           URL=$(gcloud run services describe "$SERVICE_NAME" --project "$PROJECT_ID" --region "$REGION" --format="value(status.url)")
           echo "url=$URL" >> "$GITHUB_OUTPUT"
-          
+
       - name: Test deployment
         env:
           SERVICE_URL: ${{ steps.service-url.outputs.url }}
